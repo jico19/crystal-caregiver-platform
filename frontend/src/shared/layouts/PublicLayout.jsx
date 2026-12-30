@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { Outlet, Link, useParams } from 'react-router-dom';
+import { Menu, X } from 'lucide-react';
 import StateSwitcher from '../../features/public/components/StateSwitcher';
 import {
   DropdownMenu,
@@ -10,6 +12,7 @@ import { Button } from '../../components/ui/button';
 
 export default function PublicLayout() {
   const { state = 'florida' } = useParams();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navLinks = [
     { label: 'Services', to: `/${state}/services` },
@@ -58,33 +61,79 @@ export default function PublicLayout() {
           </div>
 
           {/* Right Action Utilities */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <div className="flex items-center gap-1.5 text-xs text-slate-600">
               <span className="font-medium text-slate-500 hidden sm:inline">Region:</span>
               <StateSwitcher />
             </div>
 
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="h-8 text-xs font-medium border-slate-200 text-slate-700">
-                  Portal Login ▾
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem asChild>
-                  <Link to="/caregiver/login" className="cursor-pointer font-medium text-xs">
-                    Caregiver Portal
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/client/login" className="cursor-pointer font-medium text-xs">
-                    Client & Family Portal
-                  </Link>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <div className="hidden sm:block">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm" className="h-8 text-xs font-medium border-slate-200 text-slate-700">
+                    Portal Login ▾
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  <DropdownMenuItem asChild>
+                    <Link to="/caregiver/login" className="cursor-pointer font-medium text-xs">
+                      Caregiver Portal
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link to="/client/login" className="cursor-pointer font-medium text-xs">
+                      Client & Family Portal
+                    </Link>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="md:hidden h-8 w-8 p-0 border-slate-200 text-slate-700"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen((open) => !open)}
+            >
+              {mobileMenuOpen ? <X size={16} /> : <Menu size={16} />}
+            </Button>
           </div>
         </div>
+
+        {/* Mobile Navigation Drawer */}
+        {mobileMenuOpen && (
+          <nav className="md:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-1">
+            {navLinks.map((link) => (
+              <Link
+                key={link.to}
+                to={link.to}
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-md text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+              >
+                {link.label}
+              </Link>
+            ))}
+            <div className="pt-2 mt-2 border-t border-slate-100 space-y-1 sm:hidden">
+              <Link
+                to="/caregiver/login"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-md text-sm font-medium text-emerald-700 hover:bg-emerald-50"
+              >
+                Caregiver Portal Login
+              </Link>
+              <Link
+                to="/client/login"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-md text-sm font-medium text-emerald-700 hover:bg-emerald-50"
+              >
+                Client & Family Portal Login
+              </Link>
+            </div>
+          </nav>
+        )}
       </header>
 
       {/* Main Content Area */}

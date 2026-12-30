@@ -17,8 +17,13 @@ export default function ClientDocumentRecords({ documents, token }) {
             {row.document_types?.name || 'Uploaded Document'}
           </span>
           <span className="text-[11px] text-slate-500 font-mono">
-            {row.file_name || 'Attached file'}
+            {row.file_name || row.document_types?.name || 'Attached file'}
           </span>
+          {row.status === 'rejected' && row.rejection_reason && (
+            <span className="block text-[11px] text-rose-600 mt-0.5">
+              Reason: {row.rejection_reason}
+            </span>
+          )}
         </div>
       ),
     },

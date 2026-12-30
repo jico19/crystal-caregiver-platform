@@ -118,7 +118,7 @@ function SuperAdminDashboardView() {
           </div>
           <div>
             <div className="text-xs font-semibold text-emerald-600 uppercase tracking-wider">Multi-State Operations Hub</div>
-            <h1 className="text-xl font-bold text-slate-900">With Open Arms Healthcare Operations</h1>
+            <h1 className="text-xl font-bold text-slate-900">CarePlatform Healthcare Operations</h1>
             <p className="text-xs text-slate-500">Florida, Indiana & Georgia State Branches</p>
           </div>
         </div>
@@ -312,7 +312,7 @@ function SuperAdminDashboardView() {
           Operational Analytics & Pipeline Charts
         </h2>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <AdminOperationsChart selectedState={selectedState} />
+          <AdminOperationsChart selectedState={selectedState} trends={data?.monthly_trends || []} />
           <AdminFunnelChart metrics={metrics} />
         </div>
       </div>

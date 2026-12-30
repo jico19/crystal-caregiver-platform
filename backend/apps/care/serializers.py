@@ -43,13 +43,32 @@ class CarePlanSerializer(serializers.ModelSerializer):
             return "Client"
 
 class CareScheduleSerializer(serializers.ModelSerializer):
+    state_code = serializers.CharField(source="state.code", read_only=True)
+    caregiver_name = serializers.SerializerMethodField()
+    hours = serializers.SerializerMethodField()
+
     class Meta:
         model = CareSchedule
         fields = [
-            "id", "client_id", "caregiver_id", "state_id", "day_of_week",
-            "start_time", "end_time", "service", "notes", "status", "created_at"
+            "id", "client_id", "caregiver_id", "caregiver_name",
+            "state_id", "state_code", "day_of_week",
+            "start_time", "end_time", "hours", "service", "notes", "status", "created_at"
         ]
         read_only_fields = ["id", "created_at"]
+
+    def get_caregiver_name(self, obj):
+        if obj.caregiver_id and obj.caregiver:
+            return f"{obj.caregiver.first_name} {obj.caregiver.last_name}"
+        return None
+
+    def get_hours(self, obj):
+        if not obj.start_time or not obj.end_time:
+            return 0
+        start_mins = obj.start_time.hour * 60 + obj.start_time.minute
+        end_mins = obj.end_time.hour * 60 + obj.end_time.minute
+        if end_mins <= start_mins:
+            return 0
+        return round((end_mins - start_mins) / 60, 1)
 
 class CaregiverClientAssignmentSerializer(serializers.ModelSerializer):
     caregiver_name = serializers.SerializerMethodField()

@@ -4,7 +4,7 @@ import { queryClient } from '../lib/queryClient';
 import { api } from '../services/api';
 
 /**
- * Server-side pagination for Supabase-backed list endpoints, cached via
+ * Server-side pagination for paginated API list endpoints, cached via
  * TanStack Query. Keeps the previous page visible while paging (no flash).
  *
  * Expects responses shaped `{ <listKey>: [...], total, page, page_size, pages }`
@@ -61,7 +61,7 @@ export default function usePaginatedFetch({
   const [prevPages, setPrevPages] = useState(pages);
   if (prevPages !== pages) {
     setPrevPages(pages);
-    if (pages > 1 && page > pages) {
+    if (pages >= 1 && page > pages) {
       setPageState(pages);
     } else if (pages === 0 && page !== 1) {
       setPageState(1);

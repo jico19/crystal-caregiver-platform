@@ -35,7 +35,7 @@ export default function CaregiverAssignmentsSection({
   const selectedCg = availableCaregivers.find((cg) => cg.id === selectedCaregiverId);
   const compliance = caregiverCompliance ?? selectedCg?.compliance;
   const isCompliant = Boolean(compliance?.compliant);
-  const canAssign = isCompliant || (isSuperAdmin && overrideCompliance && overrideReason.trim().length > 0);
+  const canAssign = isCompliant;
 
   return (
     <Card className="bg-white border-slate-200 shadow-sm mb-6 p-0 overflow-hidden">
@@ -142,35 +142,6 @@ export default function CaregiverAssignmentsSection({
                       <li key={idx}>{reason}</li>
                     ))}
                   </ul>
-                </div>
-              )}
-
-              {!compliance.compliant && isSuperAdmin && (
-                <div className="mt-2 p-3 bg-amber-50 border border-amber-200 rounded-md text-xs space-y-2">
-                  <label className="flex items-center gap-2 cursor-pointer font-semibold text-amber-900">
-                    <input
-                      type="checkbox"
-                      className="rounded border-amber-300 text-amber-600 focus:ring-amber-500"
-                      checked={overrideCompliance}
-                      onChange={(e) => setOverrideCompliance(e.target.checked)}
-                    />
-                    <span>Super Admin Compliance Override</span>
-                  </label>
-                  {overrideCompliance && (
-                    <div className="space-y-1">
-                      <label className="block text-slate-700 font-medium text-xs">
-                        Override Justification (Required for audit log) <span className="text-red-500">*</span>
-                      </label>
-                      <Input
-                        type="text"
-                        required
-                        value={overrideReason}
-                        onChange={(e) => setOverrideReason(e.target.value)}
-                        placeholder="e.g. State director emergency authorization"
-                        className="h-8 text-xs bg-white"
-                      />
-                    </div>
-                  )}
                 </div>
               )}
             </div>

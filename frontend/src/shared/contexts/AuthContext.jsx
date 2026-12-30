@@ -75,12 +75,7 @@ export function AuthProvider({ children }) {
 
   async function login(email, password) {
     queryClient.clear();
-    let data;
-    try {
-      data = await api.post('/auth/token/', { email, password });
-    } catch {
-      data = await api.post('/auth/login', { email, password });
-    }
+    const data = await api.post('/auth/token/', { email, password });
     const accessToken = data.access || data.access_token;
     localStorage.setItem(TOKEN_KEY, accessToken);
     if (data.refresh) localStorage.setItem('refresh', data.refresh);
@@ -108,7 +103,7 @@ export function AuthProvider({ children }) {
   }
 
   async function register(email, password, role = 'caregiver', state_id = null, profile = {}) {
-    return await api.post('/auth/register', {
+    return await api.post('/auth/register/', {
       email,
       password,
       role,

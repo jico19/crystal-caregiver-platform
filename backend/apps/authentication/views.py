@@ -43,6 +43,12 @@ class LogoutView(APIView):
             )
         try:
             token = RefreshToken(refresh_token)
+            token_user_id = str(token.get("sub") or token.get("user_id") or "")
+            if token_user_id != str(request.user.id):
+                return Response(
+                    {"detail": "Cannot revoke a token belonging to another user."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
             token.blacklist()
             return Response(
                 {"message": "Logged out successfully."},

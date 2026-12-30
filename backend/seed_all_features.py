@@ -33,11 +33,11 @@ admin_users_data = [
     # Super admins
     {'email': 'admin@caregiverplatform.com', 'role': 'super_admin', 'state': None, 'is_staff': True, 'is_superuser': True, 'pass': 'AdminPassword123!'},
     {'email': 'admin@test.com', 'role': 'super_admin', 'state': None, 'is_staff': True, 'is_superuser': True, 'pass': 'password123'},
-    # State admins
-    {'email': 'admin.fl@caregiverplatform.com', 'role': 'administrator', 'state': fl, 'is_staff': True, 'pass': 'password123'},
-    {'email': 'fl.admin@caregiverplatform.com', 'role': 'administrator', 'state': fl, 'is_staff': True, 'pass': 'password123'},
-    {'email': 'admin.in@caregiverplatform.com', 'role': 'administrator', 'state': in_st, 'is_staff': True, 'pass': 'password123'},
-    {'email': 'admin.ga@caregiverplatform.com', 'role': 'administrator', 'state': ga, 'is_staff': True, 'pass': 'password123'},
+    # State admins (no /django-admin/ staff access; scoped via REST API RBAC)
+    {'email': 'admin.fl@caregiverplatform.com', 'role': 'administrator', 'state': fl, 'is_staff': False, 'pass': 'password123'},
+    {'email': 'fl.admin@caregiverplatform.com', 'role': 'administrator', 'state': fl, 'is_staff': False, 'pass': 'password123'},
+    {'email': 'admin.in@caregiverplatform.com', 'role': 'administrator', 'state': in_st, 'is_staff': False, 'pass': 'password123'},
+    {'email': 'admin.ga@caregiverplatform.com', 'role': 'administrator', 'state': ga, 'is_staff': False, 'pass': 'password123'},
 ]
 
 for item in admin_users_data:
@@ -259,7 +259,7 @@ for email, cg in caregivers_map.items():
     for c_idx, course in enumerate(courses):
         # Stagger completions vs in-progress
         if cg.id.email == 'trent.boyd.fl@caregiverplatform.com' and c_idx >= 2:
-            enroll_status = 'enrolled'
+            enroll_status = 'in_progress'
             completed_dt = None
         else:
             enroll_status = 'completed'
@@ -271,7 +271,7 @@ for email, cg in caregivers_map.items():
             defaults={
                 'status': enroll_status,
                 'enrolled_at': timezone.now() - timedelta(days=14),
-                'due_at': timezone.now() + timedelta(days=16),
+                'due_at': date.today() + timedelta(days=30),
                 'completed_at': completed_dt,
             }
         )
@@ -414,13 +414,13 @@ referrals_data = [
     # FL Leads
     {
         'state': fl, 'first_name': 'Esther', 'last_name': 'Greenberg', 'phone': '(305) 555-7788',
-        'email': 'egreenberg.lead@gmail.com', 'referral_source': 'hospital_discharge',
+        'email': 'egreenberg.lead@example.com', 'referral_source': 'hospital_discharge',
         'status': 'new', 'notes': 'Mount Sinai Medical Center discharge planner referral. Needs PCA 30 hrs/wk.',
         'assigned_to': fl_admin, 'handled_notes': ''
     },
     {
         'state': fl, 'first_name': 'Mateo', 'last_name': 'Alvarez', 'phone': '(813) 555-1209',
-        'email': 'mateo.alvarez@outlook.com', 'referral_source': 'family',
+        'email': 'mateo.alvarez@example.com', 'referral_source': 'family',
         'status': 'contacted', 'notes': 'Daughter reached out regarding memory care support for father in Tampa.',
         'assigned_to': fl_admin, 'handled_notes': 'Spoke with daughter Sofia; intake paperwork emailed; follow-up call on Thursday.'
     },
@@ -434,13 +434,13 @@ referrals_data = [
     # IN Leads
     {
         'state': in_st, 'first_name': 'Walter', 'last_name': 'Kowalski', 'phone': '(317) 555-6622',
-        'email': 'walter.k.lead@gmail.com', 'referral_source': 'insurance',
+        'email': 'walter.k.lead@example.com', 'referral_source': 'insurance',
         'status': 'new', 'notes': 'Anthem Indiana Medicaid case manager inquiry. Assessing waiver tier.',
         'assigned_to': in_admin, 'handled_notes': ''
     },
     {
         'state': in_st, 'first_name': 'Grace', 'last_name': 'Hopper', 'phone': '(260) 555-3341',
-        'email': 'grace.hopper@in-care.org', 'referral_source': 'community_event',
+        'email': 'grace.hopper@example.com', 'referral_source': 'community_event',
         'status': 'contacted', 'notes': 'Met at Fort Wayne Senior Health Expo. Interested in respite care.',
         'assigned_to': in_admin, 'handled_notes': 'Left voicemail; sent program overview brochure.'
     },
@@ -454,13 +454,13 @@ referrals_data = [
     # GA Leads
     {
         'state': ga, 'first_name': 'Curtis', 'last_name': 'Mayfield', 'phone': '(404) 555-9081',
-        'email': 'curtis.mayfield@gmail.com', 'referral_source': 'website',
+        'email': 'curtis.mayfield@example.com', 'referral_source': 'website',
         'status': 'new', 'notes': 'Web intake lead submitted from Georgia landing page. Inquiring about CCSP eligibility.',
         'assigned_to': ga_admin, 'handled_notes': ''
     },
     {
         'state': ga, 'first_name': 'Lucille', 'last_name': 'Bluth', 'phone': '(912) 555-1144',
-        'email': 'lucille.b@coastalga.net', 'referral_source': 'physician',
+        'email': 'lucille.b@example.com', 'referral_source': 'physician',
         'status': 'contacted', 'notes': 'Memorial Health Savannah discharge coordinator.',
         'assigned_to': ga_admin, 'handled_notes': 'First phone assessment completed. Awaiting physician order for physical therapy.'
     },
@@ -545,7 +545,7 @@ for cl_email, cg_email, nurse, hours in active_client_pairs:
         caregiver=cg_obj,
         client=client_obj,
         defaults={
-            'role': 'primary_caregiver',
+            'role': 'primary',
             'assigned_by': admin_obj,
             'assigned_at': timezone.now() - timedelta(days=50),
             'ended_at': None,
@@ -557,78 +557,78 @@ for cl_email, cg_email, nurse, hours in active_client_pairs:
 # ---------------------------------------------------------
 print("8. Seeding Medicaid authorizations...")
 authorizations_data = [
-    # FL Authorizations
+    # FL Authorizations (15-min units: 4 units/hr * max_weekly_hours * weeks)
     {
         'client': clients_map['client.fl@caregiverplatform.com'],
         'cg': caregivers_map['caregiver.fl@caregiverplatform.com'],
         'state': fl,
-        'auth_num': 'AUTH-FL-2026-9941', 'hcpcs': 'T1019',
+        'auth_num': 'PA-FL-2026-9941', 'hcpcs': 'T1019',
         'desc': 'Personal Care Services, per 15 minutes',
-        'total_units': 1200, 'used_units': 480, 'max_weekly_hours': 25.0,
+        'total_units': 5200, 'used_units': 1920, 'max_weekly_hours': 25.0,
         'start': date(2026, 1, 1), 'end': date(2026, 12, 31),
-        'status': 'active', 'source': 'provider_request',
+        'status': 'active', 'source': 'admin',
     },
     {
         'client': clients_map['beatrice.morales.fl@caregiverplatform.com'],
         'cg': caregivers_map['marcus.vance.fl@caregiverplatform.com'],
         'state': fl,
-        'auth_num': 'AUTH-FL-2026-3829', 'hcpcs': 'S5125',
+        'auth_num': 'PA-FL-2026-3829', 'hcpcs': 'S5125',
         'desc': 'Attendant Care Services, per 15 minutes',
-        'total_units': 960, 'used_units': 240, 'max_weekly_hours': 20.0,
+        'total_units': 3840, 'used_units': 1240, 'max_weekly_hours': 20.0,
         'start': date(2026, 2, 1), 'end': date(2026, 12, 31),
-        'status': 'active', 'source': 'state_portal',
+        'status': 'active', 'source': 'admin',
     },
     {
         'client': clients_map['gerald.fontaine.fl@caregiverplatform.com'],
         'cg': None,
         'state': fl,
-        'auth_num': 'AUTH-FL-2026-1024', 'hcpcs': 'T1019',
+        'auth_num': 'PA-FL-2026-1024', 'hcpcs': 'T1019',
         'desc': 'Personal Care Services, per 15 minutes',
-        'total_units': 800, 'used_units': 0, 'max_weekly_hours': 20.0,
+        'total_units': 2080, 'used_units': 0, 'max_weekly_hours': 20.0,
         'start': date(2026, 11, 1), 'end': date(2027, 4, 30),
-        'status': 'pending', 'source': 'provider_request',
+        'status': 'pending', 'source': 'admin',
     },
     # IN Authorizations
     {
         'client': clients_map['client.in@caregiverplatform.com'],
         'cg': caregivers_map['caregiver.in@caregiverplatform.com'],
         'state': in_st,
-        'auth_num': 'AUTH-IN-2026-8812', 'hcpcs': 'T1019',
+        'auth_num': 'PA-IN-2026-8812', 'hcpcs': 'T1019',
         'desc': 'Personal Care Services, per 15 minutes (Pathways for Aging)',
-        'total_units': 1440, 'used_units': 520, 'max_weekly_hours': 30.0,
+        'total_units': 6000, 'used_units': 2120, 'max_weekly_hours': 30.0,
         'start': date(2026, 1, 15), 'end': date(2026, 12, 31),
-        'status': 'active', 'source': 'state_portal',
+        'status': 'active', 'source': 'admin',
     },
     {
         'client': clients_map['harold.pemberton.in@caregiverplatform.com'],
         'cg': caregivers_map['abigail.clark.in@caregiverplatform.com'],
         'state': in_st,
-        'auth_num': 'AUTH-IN-2026-4491', 'hcpcs': 'S5130',
+        'auth_num': 'PA-IN-2026-4491', 'hcpcs': 'S5130',
         'desc': 'Homemaker Service, per 15 minutes',
-        'total_units': 800, 'used_units': 180, 'max_weekly_hours': 20.0,
+        'total_units': 3440, 'used_units': 960, 'max_weekly_hours': 20.0,
         'start': date(2026, 3, 1), 'end': date(2026, 12, 31),
-        'status': 'active', 'source': 'provider_request',
+        'status': 'active', 'source': 'admin',
     },
     # GA Authorizations
     {
         'client': clients_map['client.ga@caregiverplatform.com'],
         'cg': caregivers_map['caregiver.ga@caregiverplatform.com'],
         'state': ga,
-        'auth_num': 'AUTH-GA-2026-5590', 'hcpcs': 'T1019',
+        'auth_num': 'PA-GA-2026-5590', 'hcpcs': 'T1019',
         'desc': 'Personal Support Services (PSS) - CCSP Waiver',
-        'total_units': 1344, 'used_units': 420, 'max_weekly_hours': 28.0,
+        'total_units': 5152, 'used_units': 1840, 'max_weekly_hours': 28.0,
         'start': date(2026, 2, 15), 'end': date(2026, 12, 31),
-        'status': 'active', 'source': 'state_portal',
+        'status': 'active', 'source': 'admin',
     },
     {
         'client': clients_map['gwendolyn.hayes.ga@caregiverplatform.com'],
         'cg': caregivers_map['devon.washington.ga@caregiverplatform.com'],
         'state': ga,
-        'auth_num': 'AUTH-GA-2026-1288', 'hcpcs': 'T1019',
+        'auth_num': 'PA-GA-2026-1288', 'hcpcs': 'T1019',
         'desc': 'Personal Support Services (PSS) - SOURCE Waiver',
-        'total_units': 1152, 'used_units': 360, 'max_weekly_hours': 24.0,
+        'total_units': 4896, 'used_units': 1680, 'max_weekly_hours': 24.0,
         'start': date(2026, 1, 10), 'end': date(2026, 12, 31),
-        'status': 'active', 'source': 'state_portal',
+        'status': 'active', 'source': 'admin',
     },
 ]
 
@@ -665,11 +665,11 @@ for cl_email, cg_email, _, hours in active_client_pairs[:4]:
     cg_obj = caregivers_map[cg_email]
     
     # Schedule Monday, Wednesday, Friday
-    for dow in [1, 3, 5]:
+    for day_name in ('Monday', 'Wednesday', 'Friday'):
         CareSchedule.objects.update_or_create(
             client=client_obj.id,
             caregiver=cg_obj,
-            day_of_week=dow,
+            day_of_week=day_name,
             defaults={
                 'state': client_obj.state,
                 'start_time': '08:30:00',
@@ -696,7 +696,7 @@ announcements_data = [
         'state': in_st,
         'title': 'Indiana Pathways for Aging Transition Complete',
         'body': 'All active client authorizations have transitioned under the Indiana Family and Social Services Administration (FSSA) Pathways network.',
-        'audience': 'caregivers',
+        'audience': 'caregiver',
         'created_by': in_admin,
     },
     {

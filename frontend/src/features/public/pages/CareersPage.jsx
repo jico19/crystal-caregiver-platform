@@ -14,7 +14,7 @@ export default function CareersPage() {
   const { state = 'florida' } = useParams();
   const { data, isLoading: loading, error: errorMsg } = useFetch(`/states/${state}/careers`, { defaultData: [] });
 
-  const careers = data?.careers || [];
+  const careers = Array.isArray(data) ? data : data?.careers || [];
   const stateName = state.charAt(0).toUpperCase() + state.slice(1);
 
   return (
@@ -92,7 +92,7 @@ export default function CareersPage() {
                       </span>
                       <span className="text-slate-300">·</span>
                       <Badge variant="secondary" className="text-[11px] font-medium capitalize">
-                        {job.job_type?.replace('_', ' ') || 'Full Time'}
+                        {(job.employment_type || job.job_type)?.replace('_', ' ') || 'Full Time'}
                       </Badge>
                     </div>
                   </div>

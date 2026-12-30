@@ -6,23 +6,49 @@ endobj
 << /Type /Pages /Kids [3 0 R] /Count 1 >>
 endobj
 3 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>
 endobj
 4 0 obj
-<< /Length 335 >>
+<< /Length 1516 >>
 stream
-BT /F1 16 Tf 54 720 Td (CarePlatform  Admission Packet - GA) Tj ET
-BT /F1 12 Tf 54 690 Td (Client Admission Record) Tj ET
-BT /F1 12 Tf 54 666 Td (Authorization for Service) Tj ET
-BT /F1 12 Tf 54 642 Td (Plan of Care Overview) Tj ET
-BT /F1 12 Tf 54 618 Td (Home Care Agreement) Tj ET
-BT /F1 12 Tf 54 594 Td (Client Rights Notice) Tj ET
-
+BT /F2 18 Tf 54 736 Td (CarePlatform Admission Packet - Georgia \(GA\)) Tj ET
+BT /F1 11 Tf 54 714 Td (Client Onboarding Checklist  |  DCH / HFRD Private Home Care Provider Standards) Tj ET
+0.85 w 0.08 0.50 0.35 RG 54 702 m 558 702 l S 0 0 0 RG
+BT /F2 12 Tf 54 674 Td (1. Required Admission Records) Tj ET
+BT /F1 10 Tf 66 654 Td ([ ] Client Admission & Demographic Record) Tj ET
+BT /F1 10 Tf 66 638 Td ([ ] Emergency Contact & Responsible Party / POA Designation) Tj ET
+BT /F1 10 Tf 66 622 Td ([ ] Medicaid / Insurance Identification Card Copy) Tj ET
+BT /F1 10 Tf 66 606 Td ([ ] Physician Orders & Primary Care Provider Information) Tj ET
+BT /F2 12 Tf 54 580 Td (2. Statutory Agreements & Notices) Tj ET
+BT /F1 10 Tf 66 560 Td ([ ] Home Care Services Agreement & Terms of Service) Tj ET
+BT /F1 10 Tf 66 544 Td ([ ] HIPAA Privacy Notice & Health Data Disclosure) Tj ET
+BT /F1 10 Tf 66 528 Td ([ ] Client Rights & Responsibilities Notice) Tj ET
+BT /F1 10 Tf 66 512 Td ([ ] Advance Directives & Healthcare Proxy Acknowledgement) Tj ET
+BT /F2 12 Tf 54 486 Td (3. Service Authorization & Care Plan) Tj ET
+BT /F1 10 Tf 66 466 Td ([ ] Agency-Verified Prior Authorization Notice) Tj ET
+BT /F1 10 Tf 66 450 Td ([ ] Individualized Plan of Care Overview \(ADL / IADL Tasks\)) Tj ET
+BT /F1 10 Tf 66 434 Td ([ ] Confirmed Weekly Care Schedule & Backup Plan) Tj ET
+0.5 w 0.75 0.75 0.75 RG 54 72 m 558 72 l S 0 0 0 RG
+BT /F1 9 Tf 54 56 Td (CarePlatform Healthcare Services - Sample Demo Packet (Synthetic Portfolio Artifact)) Tj ET
 endstream
 endobj
 5 0 obj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
 endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000001818 00000 n 
+0000001888 00000 n 
 trailer
-<< /Size 6 /Root 1 0 R >>
+<< /Size 7 /Root 1 0 R >>
+startxref
+1963
 %%EOF

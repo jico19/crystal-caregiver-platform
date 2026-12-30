@@ -1,6 +1,14 @@
+from django.core.exceptions import ImproperlyConfigured
+
 from .base import *
 
 DEBUG = False
+CORS_ALLOW_ALL_ORIGINS = False
+
+if not SECRET_KEY or SECRET_KEY.startswith("django-insecure-"):
+    raise ImproperlyConfigured(
+        "SECRET_KEY environment variable must be set to a strong secret in production."
+    )
 
 # Production Security Headers
 SECURE_BROWSER_XSS_FILTER = True

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../../shared/hooks/useAuth';
+import { queryClient } from '../../../shared/lib/queryClient';
 import useFetch from '../../../shared/hooks/useFetch';
 import useDocumentUpload from '../../../shared/hooks/useDocumentUpload';
 import {
@@ -33,6 +34,10 @@ export default function useCaregiverDocuments() {
 
   async function refreshRecords() {
     setDocuments(await getMyDocuments(token));
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['/documents/me'] }),
+      queryClient.invalidateQueries({ queryKey: ['/caregivers/me/credential-status'] }),
+    ]);
   }
 
   const upload = useDocumentUpload({

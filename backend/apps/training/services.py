@@ -1,4 +1,5 @@
 import io
+from xml.sax.saxutils import escape
 from reportlab.lib.pagesizes import letter, landscape
 from reportlab.lib import colors
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
@@ -62,13 +63,16 @@ def generate_certificate_pdf(enrollment: TrainingEnrollment) -> bytes:
     story.append(Paragraph("This is proudly presented to", subtitle_style))
     story.append(Spacer(1, 20))
     
-    caregiver_name = f"{enrollment.caregiver.first_name} {enrollment.caregiver.last_name}"
+    caregiver_name = escape(
+        f"{enrollment.caregiver.first_name} {enrollment.caregiver.last_name}"
+    )
+    course_name = escape(enrollment.course.name)
     story.append(Paragraph(caregiver_name, recipient_style))
     story.append(Spacer(1, 20))
     
     completion_text = (
         f"for successfully completing continuing education course "
-        f"<b>{enrollment.course.name}</b> ({enrollment.course.duration_hours} Credit Hours) "
+        f"<b>{course_name}</b> ({enrollment.course.duration_hours} Credit Hours) "
         f"in compliance with state home healthcare regulatory standards."
     )
     story.append(Paragraph(completion_text, body_style))

@@ -83,13 +83,13 @@ export default function ApplicationFormFields({
                 label="Portal Password"
                 id="password"
                 required
-                hint="At least 6 characters"
+                hint="At least 8 characters"
                 error={errors.password?.message}
               >
                 <Input
                   id="password"
                   type="password"
-                  minLength={6}
+                  minLength={8}
                   className="h-9 text-xs"
                   {...register('password')}
                   placeholder="••••••••"
@@ -106,7 +106,7 @@ export default function ApplicationFormFields({
                 <Input
                   id="confirm-password"
                   type="password"
-                  minLength={6}
+                  minLength={8}
                   className="h-9 text-xs"
                   {...register('confirmPassword')}
                   placeholder="••••••••"

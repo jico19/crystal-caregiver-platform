@@ -66,7 +66,14 @@ export function useCaregiverApplication({ token, user, login }) {
   }
 
   function buildDraftValues(draft) {
-    if (!draft) return applicationDefaultValues;
+    if (!draft) {
+      return {
+        ...applicationDefaultValues,
+        state_id: stateIdFallback(),
+        notes: initialJob ? `Applying for: ${initialJob}` : '',
+        email: user?.email || '',
+      };
+    }
     return {
       ...applicationDefaultValues,
       first_name: draft.firstName ?? '',
@@ -99,12 +106,13 @@ export function useCaregiverApplication({ token, user, login }) {
         ]);
         if (!isMounted) return;
 
-        const serverApp = appRes?.application || appRes;
+        const serverApp = appRes?.application || (appRes?.id ? appRes : null);
         if (serverApp?.id) setApplication(serverApp);
 
-        const hasServerData = Boolean(serverApp?.id) || Boolean(profRes?.profile);
+        const serverProfile = profRes?.profile || (profRes?.id ? profRes : null);
+        const hasServerData = Boolean(serverApp?.id) || Boolean(serverProfile);
         if (hasServerData) {
-          reset(buildServerValues(profRes?.profile, serverApp));
+          reset(buildServerValues(serverProfile, serverApp));
         } else {
           reset(buildDraftValues(loadDraft(draftIdentity)));
         }

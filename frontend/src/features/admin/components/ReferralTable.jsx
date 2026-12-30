@@ -167,7 +167,7 @@ export default function ReferralTable({
                         >
                           <FileText size={11} className="mr-1" /> Notes
                         </Button>
-                        {r.status === 'converted' && r.converted_client_id && (
+                        {r.status === 'converted' && (r.converted_client || r.converted_client_id) && (
                           <Button
                             variant="outline"
                             size="sm"
@@ -175,7 +175,7 @@ export default function ReferralTable({
                             className="h-7 text-xs border-emerald-600 text-emerald-700 hover:bg-emerald-50"
                           >
                             <Link
-                              to={`/admin/clients/${r.converted_client_id}`}
+                              to={`/admin/clients/${r.converted_client || r.converted_client_id}`}
                             >
                               Client <ArrowRight size={10} className="ml-1" />
                             </Link>

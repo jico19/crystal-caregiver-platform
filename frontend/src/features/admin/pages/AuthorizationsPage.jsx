@@ -26,17 +26,18 @@ export default function AuthorizationsPage() {
       ]
     : [{ value: adminCode, label: adminCode ? `${adminCode}` : '' }];
 
+  const { setFilterState, filterState } = data;
   useEffect(() => {
-    if (!isSuperAdminUser && adminCode && data.filterState === 'all') {
-      data.setFilterState(adminCode);
+    if (!isSuperAdminUser && adminCode && filterState === 'all') {
+      setFilterState(adminCode);
     }
-  }, [isSuperAdminUser, adminCode, data]);
+  }, [isSuperAdminUser, adminCode, filterState, setFilterState]);
 
   return (
     <PageContainer>
       <PageHeader
         title="Medicaid Authorizations"
-        badge="FL • IN • GA"
+        badge={isSuperAdminUser ? 'FL • IN • GA' : (adminCode || 'Regional')}
         badgeVariant="info"
         description="Issue, track expiration windows, procedure codes (T1019, S5125), and care unit burn-down."
         actions={

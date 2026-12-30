@@ -8,6 +8,7 @@ from .views import (
     CaregiverAssignedClientsView,
     CaregiverClientCarePlanView,
     CaregiverClientScheduleView,
+    CaregiverMyScheduleView,
 )
 from apps.compliance.views import NotificationsListView, NotificationMarkReadView, NotificationMarkAllReadView
 
@@ -19,6 +20,7 @@ urlpatterns = [
     path("applications/resubmit", CaregiverApplicationResubmitView.as_view(), name="caregiver_resubmit"),
     path("me/credential-status", CaregiverCredentialStatusView.as_view(), name="caregiver_credential_status"),
     path("me/clients", CaregiverAssignedClientsView.as_view(), name="caregiver_assigned_clients"),
+    path("me/schedule", CaregiverMyScheduleView.as_view(), name="caregiver_my_schedule"),
     path("me/clients/<uuid:client_id>/care-plan", CaregiverClientCarePlanView.as_view(), name="caregiver_client_care_plan"),
     path("me/clients/<uuid:client_id>/schedule", CaregiverClientScheduleView.as_view(), name="caregiver_client_schedule"),
     path("me/notifications", NotificationsListView.as_view(), name="caregiver_notifications_list"),

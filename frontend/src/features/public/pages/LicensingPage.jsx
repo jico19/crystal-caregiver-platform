@@ -12,7 +12,7 @@ export default function LicensingPage() {
   const { state = 'florida' } = useParams();
   const { data, isLoading: loading, error: errorMsg } = useFetch(`/states/${state}/licensing`, { defaultData: [] });
 
-  const licensing = data?.licensing || [];
+  const licensing = Array.isArray(data) ? data : data?.licensing || [];
   const stateName = state.charAt(0).toUpperCase() + state.slice(1);
 
   return (
@@ -50,16 +50,21 @@ export default function LicensingPage() {
           {licensing.map((item) => (
             <Card key={item.id} className="border-slate-200 shadow-xs">
               <CardContent className="p-5">
-                <div className="flex items-center gap-2 mb-2">
-                  <Badge variant="secondary" className="bg-emerald-50 text-emerald-800 text-[11px] font-semibold">
-                    Active Certification
+                <div className="flex items-center flex-wrap gap-2 mb-2">
+                  <Badge variant="secondary" className="bg-emerald-50 text-emerald-800 text-[11px] font-semibold capitalize">
+                    {item.status || 'Active'}
                   </Badge>
                   <h2 className="text-sm font-semibold text-slate-900 m-0">
-                    {item.title}
+                    {item.issuing_authority || item.title || `${stateName} Home Health License`}
                   </h2>
+                  {item.license_number && (
+                    <Badge variant="outline" className="font-mono text-[11px] text-slate-600">
+                      {item.license_number}
+                    </Badge>
+                  )}
                 </div>
                 <p className="text-xs text-slate-600 leading-normal m-0">
-                  {item.body}
+                  {item.disclosures || item.body || 'Verified state healthcare provider authorization.'}
                 </p>
               </CardContent>
             </Card>
@@ -71,7 +76,11 @@ export default function LicensingPage() {
         <CardHeader className="p-5 pb-2">
           <CardTitle className="text-sm font-semibold text-slate-900">Continuous Clinical Compliance</CardTitle>
           <CardDescription className="text-xs text-slate-600 leading-relaxed">
-            All agency caregivers in {stateName} undergo statewide Level 2 fingerprint background screening, annual TB testing, drug screening, and ongoing mandatory in-service education under registered nurse supervision.
+            {state === 'florida'
+              ? 'All Florida caregivers undergo agency-initiated Florida Agency for Health Care Administration (AHCA) Level 2 fingerprint background screening, TB screening, exclusion checks, and mandatory annual in-service education.'
+              : state === 'georgia'
+                ? 'All Georgia caregivers undergo agency-initiated Georgia Department of Community Health (DCH / GCHEXS) fingerprint background screening, TB screening, exclusion checks, and mandatory annual in-service education.'
+                : 'All Indiana caregivers undergo agency-initiated Indiana Department of Health (IDOH) and FSSA criminal history and registry screening, TB screening, exclusion checks, and mandatory annual in-service education.'}
           </CardDescription>
         </CardHeader>
       </Card>

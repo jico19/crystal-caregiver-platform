@@ -11,6 +11,7 @@ import { useAuth } from '../../../shared/hooks/useAuth';
 import useFetch from '../../../shared/hooks/useFetch';
 import { api } from '../../../shared/services/api';
 import { validatePhone } from '../../../shared/utils/validation';
+import { stateLabelFor } from '../../../shared/lib/roles';
 import PageContainer from '../../../shared/components/common/PageContainer';
 import PageHeader from '../../../shared/components/common/PageHeader';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
@@ -61,7 +62,9 @@ function ClientProfileForm({ initialProfile, token, user, fetchError, onRefetch 
   const [phone, setPhone] = useState(initialProfile?.phone || '');
   const [address, setAddress] = useState(initialProfile?.address || '');
   const [medicaidNumber, setMedicaidNumber] = useState(initialProfile?.medicaid_number || '');
-  const stateName = initialProfile?.states?.name || (user?.state_id === 1 ? 'Florida' : user?.state_id === 2 ? 'Indiana' : 'Georgia');
+  const stateCode = initialProfile?.state_code || stateLabelFor(user);
+  const stateNames = { FL: 'Florida', IN: 'Indiana', GA: 'Georgia' };
+  const stateName = initialProfile?.states?.name || stateNames[stateCode] || stateCode;
 
   async function handleSave(e) {
     e.preventDefault();

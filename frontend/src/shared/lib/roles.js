@@ -57,9 +57,10 @@ export function stateLabelFor(user) {
   if (typeof user.state === 'string') {
     const raw = user.state.trim();
     const key = raw.toLowerCase();
-    const matched =
-      STATE_CODES_BY_ABBR[key] ||
-      Object.keys(STATE_CODES_BY_NAME).find((name) => key.includes(name));
+    const matchedName = Object.keys(STATE_CODES_BY_NAME).find((name) =>
+      key.includes(name)
+    );
+    const matched = STATE_CODES_BY_ABBR[key] || (matchedName ? STATE_CODES_BY_NAME[matchedName] : null);
     if (matched) return matched;
     if (raw) return raw.toUpperCase();
   }

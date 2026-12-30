@@ -87,6 +87,7 @@ class StateContactView(APIView):
         data = serializer.validated_data
 
         from apps.clients.models import ClientReferral
+        from apps.compliance.notifications import notify_state_admins
         referral = ClientReferral.objects.create(
             state=state_obj,
             first_name=data["first_name"],
@@ -96,6 +97,13 @@ class StateContactView(APIView):
             referral_source=data.get("referral_source", "Website"),
             notes=data.get("notes", ""),
             status="new",
+        )
+        notify_state_admins(
+            state_obj,
+            type="new_referral",
+            title=f"New {state_obj.code} Referral: {referral.first_name} {referral.last_name}",
+            body=f"Source: {referral.referral_source or 'Website'} · Phone: {referral.phone}",
+            reference_id=referral.id,
         )
         return Response(
             {"referral_id": str(referral.id), "status": referral.status},

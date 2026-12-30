@@ -29,13 +29,13 @@ export default function CaregiverClientsPage() {
         <Alert variant="destructive" className="my-4">
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>Error</AlertTitle>
-          <AlertDescription>Failed to load assigned clients: {error.message || 'Unknown error'}</AlertDescription>
+          <AlertDescription>Failed to load assigned clients: {typeof error === 'string' ? error : error?.message || 'Unknown error'}</AlertDescription>
         </Alert>
       </PageContainer>
     );
   }
 
-  const clients = data?.clients || [];
+  const clients = Array.isArray(data) ? data : data?.clients || [];
 
   return (
     <PageContainer>
@@ -77,10 +77,10 @@ export default function CaregiverClientsPage() {
                       <span className="truncate">{client.address}</span>
                     </div>
                   )}
-                  {client.states?.name && (
+                  {(client.states?.name || client.state_code) && (
                     <div className="inline-flex items-center gap-1.5 w-full">
                       <Building2 size={12} className="text-slate-400 shrink-0" />
-                      <span>State: {client.states.name}</span>
+                      <span>State: {client.states?.name || client.state_code}</span>
                     </div>
                   )}
                 </div>

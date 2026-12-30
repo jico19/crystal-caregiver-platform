@@ -14,7 +14,7 @@ export default function StatePage() {
   const { data: stateInfo, isLoading: stateLoading, error: stateError } = useFetch(`/states/${state}`);
   const { data: servicesRes, isLoading: servicesLoading, error: servicesError } = useFetch(`/states/${state}/services`, { defaultData: [] });
 
-  const services = servicesRes?.services || [];
+  const services = Array.isArray(servicesRes) ? servicesRes : servicesRes?.services || [];
   const loading = stateLoading || servicesLoading;
   const error = stateError || servicesError || null;
 
@@ -23,7 +23,7 @@ export default function StatePage() {
     return (
       <LoadingState
         title={`Loading ${formattedState} Healthcare Office...`}
-        subtitle={`Querying database for ${formattedState} programs & credentials...`}
+        subtitle={`Retrieving ${formattedState} care programs and licensing details...`}
         variant="page"
       />
     );
@@ -49,8 +49,9 @@ export default function StatePage() {
     );
   }
 
-  const displayName = stateInfo?.name || state.charAt(0).toUpperCase() + state.slice(1);
-  const code = stateInfo?.code || '';
+  const stateRecord = stateInfo?.state || stateInfo;
+  const displayName = stateRecord?.name || state.charAt(0).toUpperCase() + state.slice(1);
+  const code = stateRecord?.code || '';
 
   return (
     <PageContainer>
@@ -121,7 +122,7 @@ export default function StatePage() {
             {services.map((svc) => (
               <Card key={svc.id} className="border-slate-200 shadow-xs">
                 <CardHeader className="p-4 pb-2">
-                  <CardTitle className="text-sm font-semibold text-slate-900">{svc.name}</CardTitle>
+                  <CardTitle className="text-sm font-semibold text-slate-900">{svc.title || svc.name}</CardTitle>
                 </CardHeader>
                 <CardContent className="p-4 pt-0">
                   <p className="text-xs text-slate-600 leading-normal m-0">

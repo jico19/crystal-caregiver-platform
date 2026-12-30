@@ -1,12 +1,20 @@
+from datetime import date
+
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import status, permissions
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from django.shortcuts import get_object_or_404
-from django.utils import timezone
 from apps.core.permissions import IsStateScopedAdmin
 from apps.clients.models import Client
 from apps.caregivers.models import Caregiver
 from apps.compliance.audit import record_audit_log
+from apps.compliance.notifications import create_notification
+from apps.documents.services import (
+    CAREGIVER_CREDENTIAL_POLICY,
+    calculate_document_compliance,
+)
 from .models import CarePlan, CarePlanActivity, CareSchedule, CaregiverClientAssignment
 from .serializers import (
     CarePlanSerializer,
@@ -28,26 +36,44 @@ class AdminClientCarePlanView(APIView):
             return Response({"care_plan": None}, status=status.HTTP_200_OK)
         return Response({"care_plan": CarePlanSerializer(plan).data}, status=status.HTTP_200_OK)
 
+    @transaction.atomic
     def put(self, request, client_id):
-        client = get_object_or_404(Client, id=client_id)
+        client = get_object_or_404(Client, id=client_id, deleted_at__isnull=True)
         if request.user.role.name == "administrator" and client.state_id != request.user.state_id:
             return Response({"detail": "Forbidden: Client outside state jurisdiction."}, status=status.HTTP_403_FORBIDDEN)
 
         data = request.data
+        caregiver_id = data.get("caregiver_id") or None
+        if caregiver_id:
+            caregiver = Caregiver.objects.filter(
+                id=caregiver_id, deleted_at__isnull=True
+            ).first()
+            if not caregiver or caregiver.state_id != client.state_id:
+                return Response(
+                    {"detail": "Caregiver must exist in the client's state jurisdiction."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        defaults = {
+            "state": client.state,
+            "caregiver_id": caregiver_id,
+            "primary_nurse": (data.get("primary_nurse") or "").strip() or "Unassigned",
+            "emergency_protocol": (data.get("emergency_protocol") or "").strip() or "Call 911",
+            "created_by": request.user,
+            "status": data.get("status", "active"),
+            "deleted_at": None,
+            "deleted_by": None,
+        }
+        if data.get("effective_date"):
+            defaults["effective_date"] = data["effective_date"]
+
         plan, created = CarePlan.objects.update_or_create(
             client_id=client.pk,
-            defaults={
-                "state": client.state,
-                "caregiver_id": data.get("caregiver_id") or None,
-                "primary_nurse": data.get("primary_nurse", "Unassigned"),
-                "emergency_protocol": data.get("emergency_protocol", "Call 911"),
-                "created_by": request.user,
-                "status": data.get("status", "active"),
-            }
+            defaults=defaults,
         )
 
-        activities_data = data.get("activities", [])
-        if activities_data:
+        if "activities" in data:
+            activities_data = data.get("activities") or []
             plan.activities.all().delete()
             for idx, act in enumerate(activities_data):
                 CarePlanActivity.objects.create(
@@ -71,7 +97,7 @@ class AdminClientCarePlanView(APIView):
             },
         )
 
-        return Response(CarePlanSerializer(plan).data, status=status.HTTP_200_OK)
+        return Response({"care_plan": CarePlanSerializer(plan).data}, status=status.HTTP_200_OK)
 
 class AdminClientScheduleCreateView(APIView):
     """GET/POST /api/v1/admin/clients/{client_id}/schedule"""
@@ -86,18 +112,49 @@ class AdminClientScheduleCreateView(APIView):
         return Response({"schedule": CareScheduleSerializer(schedules, many=True).data})
 
     def post(self, request, client_id):
-        client = get_object_or_404(Client, id=client_id)
+        client = get_object_or_404(Client, id=client_id, deleted_at__isnull=True)
         if request.user.role.name == "administrator" and client.state_id != request.user.state_id:
             return Response({"detail": "Forbidden: Client outside state jurisdiction."}, status=status.HTTP_403_FORBIDDEN)
 
         data = request.data
+        day_of_week = data.get("day_of_week")
+        start_time = data.get("start_time")
+        end_time = data.get("end_time")
+        if not day_of_week or not start_time or not end_time:
+            return Response(
+                {"detail": "day_of_week, start_time, and end_time are required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        valid_days = {choice[0] for choice in CareSchedule.DAYS_OF_WEEK}
+        if day_of_week not in valid_days:
+            return Response(
+                {"detail": "Invalid day_of_week."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if str(end_time) <= str(start_time):
+            return Response(
+                {"detail": "end_time must be after start_time."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        caregiver_id = data.get("caregiver_id") or None
+        if caregiver_id:
+            caregiver = Caregiver.objects.filter(
+                id=caregiver_id, deleted_at__isnull=True
+            ).first()
+            if not caregiver or caregiver.state_id != client.state_id:
+                return Response(
+                    {"detail": "Caregiver must exist in the client's state jurisdiction."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
         schedule = CareSchedule.objects.create(
             client_id=client.pk,
-            caregiver_id=data.get("caregiver_id") or None,
+            caregiver_id=caregiver_id,
             state=client.state,
-            day_of_week=data["day_of_week"],
-            start_time=data["start_time"],
-            end_time=data["end_time"],
+            day_of_week=day_of_week,
+            start_time=start_time,
+            end_time=end_time,
             service=data.get("service") or data.get("service_type", "Personal Care"),
             notes=data.get("notes", ""),
             status=data.get("status", "scheduled"),
@@ -132,10 +189,10 @@ class AdminClientAssignmentView(APIView):
         return Response({"assignments": CaregiverClientAssignmentSerializer(assignments, many=True).data})
 
     def post(self, request, client_id):
-        client = get_object_or_404(Client, id=client_id)
+        client = get_object_or_404(Client, id=client_id, deleted_at__isnull=True)
         caregiver_id = request.data.get("caregiver_id")
         role = request.data.get("role", "primary")
-        caregiver = get_object_or_404(Caregiver, id=caregiver_id)
+        caregiver = get_object_or_404(Caregiver, id=caregiver_id, deleted_at__isnull=True)
 
         # Enforce state boundary
         if request.user.role.name == "administrator" and client.state_id != request.user.state_id:
@@ -144,26 +201,22 @@ class AdminClientAssignmentView(APIView):
         if caregiver.state_id != client.state_id:
             return Response({"detail": "Caregiver state jurisdiction does not match client state."}, status=status.HTTP_400_BAD_REQUEST)
 
-        # Pre-assignment compliance check (Section 8.3)
-        from apps.documents.models import DocumentRequirement, Document
-        reqs = DocumentRequirement.objects.filter(
+        # Unified compliance check including expiration dates
+        compliance = calculate_document_compliance(
+            owner=caregiver.id,
             state=client.state,
-            for_role__in=["caregiver", "both"],
-            required=True
-        ).select_related("document_type")
-        
-        approved_docs = Document.objects.filter(
-            owner_id=caregiver_id,
-            status="approved",
-            deleted_at__isnull=True
-        ).values_list("document_type__name", flat=True)
-
-        missing = [r.document_type.name for r in reqs if r.document_type.name not in approved_docs]
-        if missing:
+            role="caregiver",
+            evaluation_date=date.today(),
+            policy=CAREGIVER_CREDENTIAL_POLICY,
+        )
+        missing = [item.name for item in compliance.missing_types]
+        expired = [item.name for item in compliance.expired]
+        if not compliance.compliant:
             return Response(
                 {
-                    "detail": "Caregiver cannot be assigned: Missing mandatory compliance credentials.",
+                    "detail": "Caregiver cannot be assigned: Missing or expired mandatory compliance credentials.",
                     "missing_requirements": missing,
+                    "expired_requirements": expired,
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
@@ -177,6 +230,20 @@ class AdminClientAssignmentView(APIView):
                 "assigned_by": request.user,
                 "assigned_at": timezone.now(),
             }
+        )
+        create_notification(
+            caregiver.id,
+            type="caregiver_assignment",
+            title=f"New Client Assignment: {client.first_name} {client.last_name}",
+            body=f"You have been assigned as {role} caregiver for {client.first_name} {client.last_name}.",
+            reference_id=assignment.id,
+        )
+        create_notification(
+            client.id,
+            type="caregiver_assignment",
+            title="Caregiver Assigned to Your Care Team",
+            body=f"{caregiver.first_name} {caregiver.last_name} has been assigned as your {role} caregiver.",
+            reference_id=assignment.id,
         )
         return Response(CaregiverClientAssignmentSerializer(assignment).data, status=status.HTTP_201_CREATED)
 

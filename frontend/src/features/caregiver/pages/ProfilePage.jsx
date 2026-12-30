@@ -3,6 +3,7 @@ import { User, Save, Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../../shared/hooks/useAuth';
 import useFetch from '../../../shared/hooks/useFetch';
 import { api } from '../../../shared/services/api';
+import { queryClient } from '../../../shared/lib/queryClient';
 import { validateSsnLast4, validatePhone } from '../../../shared/utils/validation';
 import PageContainer from '../../../shared/components/common/PageContainer';
 import PageHeader from '../../../shared/components/common/PageHeader';
@@ -39,7 +40,7 @@ export default function ProfilePage() {
 
   return (
     <CaregiverProfileForm
-      initialProfile={data?.profile}
+      initialProfile={data?.profile || (data?.id ? data : null)}
       token={token}
       user={user}
       fetchError={fetchError}
@@ -96,6 +97,7 @@ function CaregiverProfileForm({ initialProfile, token, user, fetchError }) {
 
     try {
       await api.patch('/caregivers/me/profile', payload, token);
+      await queryClient.invalidateQueries({ queryKey: ['/caregivers/me'] });
       setSuccessMsg('Your profile has been updated successfully.');
     } catch (err) {
       setErrorMsg(err.detail || 'Failed to update profile. Please verify your information.');

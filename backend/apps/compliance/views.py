@@ -62,6 +62,8 @@ class AnnouncementsListView(APIView):
         qs = Announcement.objects.filter(active=True, deleted_at__isnull=True)
         if user.state_id:
             qs = qs.filter(Q(state_id=user.state_id) | Q(state__isnull=True))
+        else:
+            qs = qs.filter(state__isnull=True)
 
         if role_name in ("super_admin", "administrator"):
             qs = qs.filter(audience__in=["all", "administrator"])
@@ -108,19 +110,26 @@ class AdminAnnouncementDetailView(APIView):
         if announce is None:
             return Response({"detail": "Forbidden: Announcement outside state jurisdiction."}, status=status.HTTP_403_FORBIDDEN)
         data = request.data.copy()
-        is_active = data.pop("is_active", None)
+        if request.user.role.name == "administrator":
+            data.pop("state_id", None)
+        has_is_active = "is_active" in request.data
+        raw_is_active = request.data.get("is_active")
+        data.pop("is_active", None)
         serializer = AdminAnnouncementSerializer(announce, data=data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        if is_active is not None:
-            announce.active = str(is_active).lower() in ("true", "1")
-            announce.save()
+        if has_is_active and raw_is_active is not None:
+            announce.active = (
+                raw_is_active
+                if isinstance(raw_is_active, bool)
+                else str(raw_is_active).lower() in ("true", "1")
+            )
+            announce.save(update_fields=["active", "updated_at"])
         return Response(AdminAnnouncementSerializer(announce).data)
 
     def delete(self, request, id):
         announce = self.get_announcement(request, id)
         if announce is None:
             return Response({"detail": "Forbidden: Announcement outside state jurisdiction."}, status=status.HTTP_403_FORBIDDEN)
-        announce.deleted_at = timezone.now()
-        announce.save(update_fields=["deleted_at"])
+        announce.soft_delete(request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)

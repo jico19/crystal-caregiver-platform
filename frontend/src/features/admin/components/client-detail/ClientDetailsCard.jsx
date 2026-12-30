@@ -4,7 +4,7 @@ import { Card } from '@/components/ui/card';
 
 export default function ClientDetailsCard({ client }) {
   const stateName = client.states?.name;
-  const stateCode = client.states?.code;
+  const stateCode = client.state_code || client.states?.code;
 
   return (
     <Card className="bg-white border-slate-200 shadow-sm mb-6 p-5">
@@ -16,7 +16,7 @@ export default function ClientDetailsCard({ client }) {
       <dl className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 mb-4">
         <div>
           <dt className="text-xs text-slate-400 mb-0.5">Portal Email</dt>
-          <dd className="text-sm font-semibold text-slate-900">{client.users?.email || 'N/A'}</dd>
+          <dd className="text-sm font-semibold text-slate-900">{client.email || client.users?.email || 'N/A'}</dd>
         </div>
         <div>
           <dt className="text-xs text-slate-400 mb-0.5">State</dt>

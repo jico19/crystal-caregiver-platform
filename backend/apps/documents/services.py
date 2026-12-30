@@ -6,6 +6,7 @@ from apps.compliance.audit import record_audit_log
 from apps.core.storage import storage_service
 
 from .models import Document, DocumentRequirement
+from .validators import sanitize_upload_filename
 
 
 @dataclass(frozen=True)
@@ -32,9 +33,10 @@ def allocate_document_upload(*, owner, document_type, validated_data):
     """
     state = owner.state
     doc_id = uuid.uuid4()
+    safe_filename = sanitize_upload_filename(validated_data["filename"])
     storage_key = (
         f"documents/{state.code}/{owner.id}/"
-        f"{doc_id}_{validated_data['filename']}"
+        f"{doc_id}_{safe_filename}"
     )
     upload_url = storage_service.generate_presigned_put_url(
         storage_key=storage_key,
@@ -109,8 +111,7 @@ class DocumentCompliancePolicy:
     expired_documents_block_compliance: bool
 
 
-# Compatibility policies: these differences are existing endpoint
-# behavior.
+# Unified compliance policies across caregiver, client, and admin portals.
 CAREGIVER_CREDENTIAL_POLICY = DocumentCompliancePolicy(
     check_expiration=True,
     expiring_soon_satisfies_requirement=True,
@@ -118,13 +119,13 @@ CAREGIVER_CREDENTIAL_POLICY = DocumentCompliancePolicy(
 )
 CLIENT_DOCUMENT_POLICY = DocumentCompliancePolicy(
     check_expiration=True,
-    expiring_soon_satisfies_requirement=False,
+    expiring_soon_satisfies_requirement=True,
     expired_documents_block_compliance=True,
 )
 ADMIN_CAREGIVER_POLICY = DocumentCompliancePolicy(
-    check_expiration=False,
+    check_expiration=True,
     expiring_soon_satisfies_requirement=True,
-    expired_documents_block_compliance=False,
+    expired_documents_block_compliance=True,
 )
 
 
@@ -171,9 +172,9 @@ def calculate_document_compliance(
         deleted_at__isnull=True,
     ).select_related("document_type")
 
-    approved = []
-    expired = []
-    expiring_soon = []
+    approved_by_type = {}
+    expiring_by_type = {}
+    expired_by_type = {}
     window_end = evaluation_date + timedelta(days=30)
     for document in documents:
         document_type = ComplianceDocumentType(
@@ -181,23 +182,35 @@ def calculate_document_compliance(
             name=document.document_type.name,
         )
         if document.status == "expired":
-            expired.append(document_type)
+            expired_by_type[document_type.id] = document_type
         elif document.status == "approved":
             expiry = (
                 document.expiration_date if policy.check_expiration else None
             )
             if expiry and expiry < evaluation_date:
-                expired.append(document_type)
+                expired_by_type[document_type.id] = document_type
             elif expiry and expiry <= window_end:
-                expiring_soon.append(document_type)
+                expiring_by_type[document_type.id] = document_type
             else:
-                approved.append(document_type)
+                approved_by_type[document_type.id] = document_type
 
-    satisfied_ids = {document_type.id for document_type in approved}
+    # Renewed valid/expiring_soon documents supersede older expired uploads of
+    # the same document type.
+    superseded_ids = set(approved_by_type)
     if policy.expiring_soon_satisfies_requirement:
-        satisfied_ids.update(
-            document_type.id for document_type in expiring_soon
-        )
+        superseded_ids.update(expiring_by_type)
+    for doc_type_id in superseded_ids:
+        expired_by_type.pop(doc_type_id, None)
+    for doc_type_id in approved_by_type:
+        expiring_by_type.pop(doc_type_id, None)
+
+    approved = list(approved_by_type.values())
+    expiring_soon = list(expiring_by_type.values())
+    expired = list(expired_by_type.values())
+
+    satisfied_ids = set(approved_by_type)
+    if policy.expiring_soon_satisfies_requirement:
+        satisfied_ids.update(expiring_by_type)
     required_types = tuple(
         ComplianceDocumentType(
             id=requirement.document_type_id,
@@ -205,6 +218,11 @@ def calculate_document_compliance(
         )
         for requirement in requirements
     )
+    required_ids = {document_type.id for document_type in required_types}
+    blocking_expired = [
+        document_type for document_type in expired
+        if document_type.id in required_ids
+    ]
     missing_types = tuple(
         document_type
         for document_type in required_types
@@ -218,6 +236,8 @@ def calculate_document_compliance(
         expired=tuple(expired),
         compliant=(
             not missing_types
-            and not (policy.expired_documents_block_compliance and expired)
+            and not (
+                policy.expired_documents_block_compliance and blocking_expired
+            )
         ),
     )

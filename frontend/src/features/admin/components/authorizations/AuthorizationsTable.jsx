@@ -125,11 +125,11 @@ export default function AuthorizationsTable({
                     {/* Client */}
                     <TableCell>
                       <div className="font-medium text-slate-900 text-xs">
-                        {a.clients?.first_name} {a.clients?.last_name}
+                        {a.client_name || `${a.clients?.first_name || ''} ${a.clients?.last_name || ''}`.trim() || '—'}
                       </div>
-                      {a.clients?.medicaid_number && (
+                      {(a.client_medicaid_number || a.clients?.medicaid_number) && (
                         <div className="text-[11px] text-slate-500 font-mono">
-                          ID: {a.clients.medicaid_number}
+                          ID: {a.client_medicaid_number || a.clients?.medicaid_number}
                         </div>
                       )}
                     </TableCell>
@@ -137,7 +137,7 @@ export default function AuthorizationsTable({
                     {/* State */}
                     <TableCell>
                       <Badge variant="secondary" className="font-medium text-[11px]">
-                        {a.states?.code || 'FL'}
+                        {a.state_code || a.states?.code || '—'}
                       </Badge>
                     </TableCell>
 

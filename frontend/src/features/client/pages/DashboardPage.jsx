@@ -103,8 +103,9 @@ export default function DashboardPage() {
   }
 
   const isIntakeComplete = Boolean(profile?.first_name && profile?.last_name);
-  const stateName = profile?.states?.name || (user?.state_id === 1 ? 'Florida' : user?.state_id === 2 ? 'Indiana' : 'Georgia');
   const stateCode = profile?.states?.code || profile?.state_code || STATE_PACKET_CODE[user?.state_id] || 'FL';
+  const stateNames = { FL: 'Florida', IN: 'Indiana', GA: 'Georgia' };
+  const stateName = profile?.states?.name || stateNames[stateCode] || stateCode;
 
   const pendingAgreements = agreements.filter((a) => !(a.signed || a.signed_at));
   const missingDocs = docStatusRes?.missing || [];
@@ -231,10 +232,10 @@ export default function DashboardPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="text-xs text-slate-500 block">Upcoming Day</span>
-                    <strong className="text-base text-slate-900">{nextVisit.day}</strong>
+                    <strong className="text-base text-slate-900">{nextVisit.day_of_week || nextVisit.day}</strong>
                   </div>
                   <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-semibold">
-                    {nextVisit.time || 'Morning Shift'}
+                    {nextVisit.time || (nextVisit.start_time && nextVisit.end_time ? `${String(nextVisit.start_time).slice(0, 5)} – ${String(nextVisit.end_time).slice(0, 5)}` : 'Scheduled')}
                   </Badge>
                 </div>
 

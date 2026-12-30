@@ -81,6 +81,8 @@ export default function AuthorizationToolbar({
                 <SelectItem value="active" className="text-xs">Active Only</SelectItem>
                 <SelectItem value="expiring_soon" className="text-xs">Expiring Soon (≤30d)</SelectItem>
                 <SelectItem value="expired" className="text-xs">Expired</SelectItem>
+                <SelectItem value="pending" className="text-xs">Pending Review</SelectItem>
+                <SelectItem value="rejected" className="text-xs">Rejected</SelectItem>
               </SelectContent>
             </Select>
 

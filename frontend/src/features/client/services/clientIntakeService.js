@@ -19,9 +19,9 @@ export function toClientIntakePayload(values) {
     first_name: values.firstName.trim(),
     last_name: values.lastName.trim(),
     date_of_birth: values.dateOfBirth || null,
-    phone: values.phone.trim() || null,
-    address: values.address.trim() || null,
-    medicaid_number: values.medicaidNumber.trim() || null,
+    phone: values.phone.trim(),
+    address: values.address.trim(),
+    medicaid_number: values.medicaidNumber.trim(),
     signature_data: values.signatureData,
     signed_name: values.signedName.trim(),
   };

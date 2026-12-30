@@ -234,7 +234,7 @@ function ReferralPipelineCard({
             </SelectContent>
           </Select>
 
-          {r.status === 'converted' && r.converted_client_id && (
+          {r.status === 'converted' && (r.converted_client || r.converted_client_id) && (
             <Button
               variant="outline"
               size="sm"
@@ -242,7 +242,7 @@ function ReferralPipelineCard({
               className="h-6 px-1.5 text-[10px] border-emerald-600 text-emerald-700 hover:bg-emerald-50"
             >
               <Link
-                to={`/admin/clients/${r.converted_client_id}`}
+                to={`/admin/clients/${r.converted_client || r.converted_client_id}`}
                 title="View Client File"
               >
                 <ArrowRight size={11} />

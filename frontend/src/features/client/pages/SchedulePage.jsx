@@ -33,15 +33,26 @@ export default function SchedulePage() {
   const sortedSchedule = useMemo(() => {
     const list = data?.schedule || (Array.isArray(data) ? data : []);
     return [...list].sort((a, b) => {
-      const idxA = DAYS_ORDER.findIndex((d) => (a.day || '').toLowerCase().startsWith(d.toLowerCase().slice(0, 3)));
-      const idxB = DAYS_ORDER.findIndex((d) => (b.day || '').toLowerCase().startsWith(d.toLowerCase().slice(0, 3)));
+      const dayA = a.day_of_week || a.day || '';
+      const dayB = b.day_of_week || b.day || '';
+      const idxA = DAYS_ORDER.findIndex((d) => dayA.toLowerCase().startsWith(d.toLowerCase().slice(0, 3)));
+      const idxB = DAYS_ORDER.findIndex((d) => dayB.toLowerCase().startsWith(d.toLowerCase().slice(0, 3)));
       return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
     });
   }, [data]);
 
-  // Approximate total hours
+  // Sum scheduled shift hours
   const totalWeeklyHours = useMemo(() => {
-    return sortedSchedule.reduce((acc, curr) => acc + (Number(curr.hours) || 4), 0);
+    return sortedSchedule.reduce((acc, curr) => {
+      if (curr.hours !== undefined && curr.hours !== null) return acc + Number(curr.hours);
+      if (curr.start_time && curr.end_time) {
+        const [sh, sm] = String(curr.start_time).split(':').map(Number);
+        const [eh, em] = String(curr.end_time).split(':').map(Number);
+        const diff = (eh * 60 + em - (sh * 60 + sm)) / 60;
+        return acc + (diff > 0 ? diff : 0);
+      }
+      return acc + 4;
+    }, 0);
   }, [sortedSchedule]);
 
   if (loading) {
@@ -119,7 +130,7 @@ export default function SchedulePage() {
                 Assigned Agency Office
               </span>
               <div className="text-lg font-bold text-slate-900 truncate">
-                {sortedSchedule[0]?.branch ? `${sortedSchedule[0].branch} Branch` : 'Regional Operations'}
+                {sortedSchedule[0]?.state_code || sortedSchedule[0]?.branch ? `${sortedSchedule[0].state_code || sortedSchedule[0].branch} Branch` : 'Regional Operations'}
               </div>
               <span className="text-xs text-slate-500 mt-1 block">
                 Direct coordinator dispatch
@@ -141,7 +152,7 @@ export default function SchedulePage() {
                   <CardHeader className="p-4 pb-2 border-b border-slate-100 flex flex-row items-center justify-between">
                     <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                       <CalendarCheck className="h-4 w-4 text-emerald-600" />
-                      {item.day}
+                      {item.day_of_week || item.day}
                     </CardTitle>
                     <StatusBadge status={item.status || 'confirmed'} size="xs" />
                   </CardHeader>
@@ -149,7 +160,7 @@ export default function SchedulePage() {
                   <CardContent className="p-4 flex flex-col flex-1">
                     <div className="text-sm font-bold text-emerald-800 mb-2 flex items-center gap-1.5">
                       <Clock className="h-4 w-4 text-emerald-600 shrink-0" />
-                      {item.time || 'Morning Shift'}
+                      {item.time || (item.start_time && item.end_time ? `${String(item.start_time).slice(0, 5)} – ${String(item.end_time).slice(0, 5)}` : 'Scheduled Shift')}
                     </div>
 
                     <div className="mb-4">
@@ -157,14 +168,14 @@ export default function SchedulePage() {
                         {item.service || 'Personal Care & Assistance'}
                       </span>
                       <span className="text-xs text-slate-500 leading-normal">
-                        Assistance with daily living activities (ADLs) and personalized care directives.
+                        {item.notes || 'Assistance with daily living activities (ADLs) and personalized care directives.'}
                       </span>
                     </div>
 
                     <div className="text-xs text-slate-500 pt-3 border-t border-slate-100 mt-auto flex items-center justify-between">
                       <div className="flex items-center gap-1">
                         <MapPin className="h-3 w-3 text-slate-400 shrink-0" />
-                        <span>{item.branch || 'Local'} Branch</span>
+                        <span>{item.state_code || item.branch || 'Local'} Branch</span>
                       </div>
                       <Badge variant="outline" className="text-[10px] bg-slate-50 text-slate-600 font-normal">
                         In-Home

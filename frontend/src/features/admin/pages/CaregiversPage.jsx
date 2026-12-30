@@ -220,7 +220,7 @@ export default function CaregiversPage() {
                           )}
                         </TableCell>
                         <TableCell>
-                          <StatusBadge status={app.status || 'active'} size="xs" />
+                          <StatusBadge status={app.application_status || app.status || 'active'} size="xs" />
                         </TableCell>
                         <TableCell className="text-right">
                           {applicationId ? (
@@ -304,30 +304,40 @@ export default function CaregiversPage() {
                 <TableBody>
                   {applications.map((app) => {
                     const caregiver = app.caregivers || {};
+                    const firstName = caregiver.first_name ?? app.first_name;
+                    const lastName = caregiver.last_name ?? app.last_name;
+                    const phone = caregiver.phone ?? app.phone;
+                    const stateCode = app.states?.code ?? app.state_code ?? '—';
+                    const appStatus = app.application_status ?? app.status ?? 'submitted';
+                    const applicationId = app.application_id ?? (app.caregivers ? app.id : null);
 
                     return (
                       <TableRow key={app.id} className="border-slate-100 hover:bg-slate-50">
                         <TableCell className="font-semibold text-slate-900 text-xs">
-                          {caregiver.first_name ? `${caregiver.first_name} ${caregiver.last_name}` : 'Applicant'}
+                          {firstName ? `${firstName} ${lastName || ''}`.trim() : 'Applicant'}
                         </TableCell>
                         <TableCell className="text-slate-600 text-xs">
-                          {app.states?.code || 'FL'}
+                          {stateCode}
                         </TableCell>
-                        <TableCell className="text-slate-600 text-xs">{caregiver.phone || '—'}</TableCell>
+                        <TableCell className="text-slate-600 text-xs">{phone || '—'}</TableCell>
                         <TableCell className="text-slate-500 text-xs">
                           {app.submitted_at || app.created_at
                             ? new Date(app.submitted_at || app.created_at).toLocaleDateString()
                             : '—'}
                         </TableCell>
                         <TableCell>
-                          <StatusBadge status={app.status} size="xs" />
+                          <StatusBadge status={appStatus} size="xs" />
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button size="sm" asChild className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white">
-                            <Link to={`/admin/caregivers/${app.id}`}>
-                              Review <ArrowRight size={11} className="ml-1" />
-                            </Link>
-                          </Button>
+                          {applicationId ? (
+                            <Button size="sm" asChild className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white">
+                              <Link to={`/admin/caregivers/${applicationId}`}>
+                                Review <ArrowRight size={11} className="ml-1" />
+                              </Link>
+                            </Button>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">No application</span>
+                          )}
                         </TableCell>
                       </TableRow>
                     );

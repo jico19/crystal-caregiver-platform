@@ -37,6 +37,7 @@ export default function SettingsPage() {
       api.put(
         '/admin/settings/document-requirements',
         {
+          id: reqId,
           requirement_id: reqId,
           required,
           reason: 'Updated via state compliance settings dashboard',
@@ -62,12 +63,14 @@ export default function SettingsPage() {
     updateRequirement.mutate({ reqId, required: !currentRequired });
   }
 
-  const caregiverReqs = requirements.filter(
-    (r) => (r.document_types?.for_role || r.for_role) === 'caregiver'
-  );
-  const clientReqs = requirements.filter(
-    (r) => (r.document_types?.for_role || r.for_role) === 'client'
-  );
+  const caregiverReqs = requirements.filter((r) => {
+    const role = r.document_types?.for_role || r.for_role;
+    return role === 'caregiver' || role === 'both';
+  });
+  const clientReqs = requirements.filter((r) => {
+    const role = r.document_types?.for_role || r.for_role;
+    return role === 'client' || role === 'both';
+  });
 
   return (
     <PageContainer>
@@ -127,22 +130,26 @@ export default function SettingsPage() {
                     {caregiverReqs.map((req) => {
                       const docType = req.document_types || {};
                       const stateInfo = req.states || {};
+                      const reqName = req.document_type_name || docType.name || req.document_type_id;
+                      const reqDesc = req.description || docType.description || 'Standard credential document';
+                      const reqExpires = req.requires_expiration ?? docType.requires_expiration;
+                      const reqState = req.state_code || stateInfo.code || '—';
                       const isToggling = updateRequirement.isPending && updateRequirement.variables?.reqId === req.id;
 
                       return (
                         <TableRow key={req.id} className="border-slate-100 hover:bg-slate-50">
                           <TableCell className="font-medium text-slate-900 text-xs">
-                            {docType.name || req.document_type_id}
+                            {reqName}
                           </TableCell>
                           <TableCell className="text-slate-600 text-xs max-w-xs">
-                            {docType.description || 'Standard credential document'}
+                            {reqDesc}
                           </TableCell>
                           <TableCell className="text-slate-500 text-xs">
-                            {docType.requires_expiration ? 'Yes' : 'No'}
+                            {reqExpires ? 'Yes' : 'No'}
                           </TableCell>
                           <TableCell>
                             <Badge variant="outline" className="font-medium text-xs text-slate-600">
-                              {stateInfo.code || 'FL'}
+                              {reqState}
                             </Badge>
                           </TableCell>
                           <TableCell className="text-right whitespace-nowrap">
@@ -196,22 +203,26 @@ export default function SettingsPage() {
                     {clientReqs.map((req) => {
                       const docType = req.document_types || {};
                       const stateInfo = req.states || {};
+                      const reqName = req.document_type_name || docType.name || req.document_type_id;
+                      const reqDesc = req.description || docType.description || 'Standard intake agreement';
+                      const reqExpires = req.requires_expiration ?? docType.requires_expiration;
+                      const reqState = req.state_code || stateInfo.code || '—';
                       const isToggling = updateRequirement.isPending && updateRequirement.variables?.reqId === req.id;
 
                       return (
                         <TableRow key={req.id} className="border-slate-100 hover:bg-slate-50">
                           <TableCell className="font-medium text-slate-900 text-xs">
-                            {docType.name || req.document_type_id}
+                            {reqName}
                           </TableCell>
                           <TableCell className="text-slate-600 text-xs max-w-xs">
-                            {docType.description || 'Standard intake agreement'}
+                            {reqDesc}
                           </TableCell>
                           <TableCell className="text-slate-500 text-xs">
-                            {docType.requires_expiration ? 'Yes' : 'No'}
+                            {reqExpires ? 'Yes' : 'No'}
                           </TableCell>
                           <TableCell>
                             <Badge variant="outline" className="font-medium text-xs text-slate-600">
-                              {stateInfo.code || 'FL'}
+                              {reqState}
                             </Badge>
                           </TableCell>
                           <TableCell className="text-right whitespace-nowrap">

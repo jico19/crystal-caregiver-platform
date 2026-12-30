@@ -5,6 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.compliance.audit import record_audit_log
+from apps.compliance.notifications import create_notification
 
 from .models import Client, ClientAgreement
 
@@ -24,7 +25,14 @@ STATUTORY_AGREEMENT_TITLES = {
 def submit_client_intake(*, owner, validated_data):
     """
     Persist intake using the authorized identity's owner and state.
+    Preserves approved/active client status on subsequent updates.
     """
+    existing = Client.objects.filter(id=owner).first()
+    status_value = (
+        existing.status
+        if existing and existing.status in ("approved", "active")
+        else "pending"
+    )
     return Client.objects.update_or_create(
         id=owner,
         defaults={
@@ -32,31 +40,60 @@ def submit_client_intake(*, owner, validated_data):
             "first_name": validated_data["first_name"],
             "last_name": validated_data["last_name"],
             "date_of_birth": validated_data["date_of_birth"],
-            "phone": validated_data.get("phone", ""),
-            "address": validated_data.get("address", ""),
-            "medicaid_number": validated_data.get("medicaid_number", ""),
+            "phone": validated_data.get("phone") or "",
+            "address": validated_data.get("address") or "",
+            "medicaid_number": validated_data.get("medicaid_number") or "",
             "signature_data": validated_data["signature_data"],
             "signed_name": validated_data["signed_name"],
             "signed_at": timezone.now(),
-            "status": "pending",
+            "status": status_value,
         },
     )
 
 
 def list_latest_client_agreements(*, owner):
     """
-    Keep the most recently created record per key, in creation order.
+    Keep the most recent signed record per key, plus unsigned templates
+    for statutory agreements not yet signed by the client.
     """
     agreements = ClientAgreement.objects.filter(client=owner).order_by(
-        "-created_at",
+        "-version", "-created_at",
     )
-    seen_keys = set()
-    latest = []
+    by_key = {}
     for agreement in agreements:
-        if agreement.agreement_key not in seen_keys:
-            seen_keys.add(agreement.agreement_key)
-            latest.append(agreement)
-    return latest
+        if agreement.agreement_key not in by_key:
+            by_key[agreement.agreement_key] = agreement
+
+    merged = []
+    state = getattr(owner, "state", None)
+    state_code = state.code if state else ""
+    state_name = state.name if state else "State"
+
+    for key, label in STATUTORY_AGREEMENT_TITLES.items():
+        if key in by_key:
+            merged.append(by_key.pop(key))
+        else:
+            title = f"{state_code} {label}".strip()
+            merged.append(
+                ClientAgreement(
+                    id=None,
+                    client_id=owner.pk,
+                    state=state,
+                    agreement_key=key,
+                    title=title,
+                    version=1,
+                    body=(
+                        f"Standard statutory {key} agreement terms for "
+                        f"{state_name} jurisdiction."
+                    ),
+                    signed_name=None,
+                    signed_at=None,
+                    content_hash="",
+                )
+            )
+
+    merged.extend(by_key.values())
+    return merged
 
 
 def sign_client_agreement(*, client, key, validated_data):
@@ -179,4 +216,15 @@ def admit_client(
         raise RuntimeError(
             "Unable to record required client admission audit log."
         )
+    status_label = client.status.replace("_", " ").title()
+    body = f"Your care admission status has been updated to {status_label}."
+    if client.status == "rejected" and client.rejection_reason:
+        body += f" Reason: {client.rejection_reason}"
+    create_notification(
+        client.id,
+        type="client_admission",
+        title=f"Admission Status: {status_label}",
+        body=body,
+        reference_id=client.pk,
+    )
     return client

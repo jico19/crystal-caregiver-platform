@@ -48,6 +48,7 @@ class Command(BaseCommand):
             {"name": "TB Screening", "for_role": "caregiver", "requires_expiration": True},
             {"name": "Medicaid Card", "for_role": "client", "requires_expiration": False},
             {"name": "Signed Care Agreement", "for_role": "client", "requires_expiration": False},
+            {"name": "Authorization Notice", "for_role": "client", "requires_expiration": True},
         ]
         doc_types_map = {}
         for dt in doc_types_data:
@@ -66,6 +67,13 @@ class Command(BaseCommand):
                     for_role="caregiver",
                     defaults={"required": True}
                 )
+            for dt_name in ["Medicaid Card", "Signed Care Agreement"]:
+                DocumentRequirement.objects.get_or_create(
+                    state=state,
+                    document_type=doc_types_map[dt_name],
+                    for_role="client",
+                    defaults={"required": True}
+                )
 
         self.stdout.write("Seeding training courses...")
         courses_data = [
@@ -80,6 +88,11 @@ class Command(BaseCommand):
                 defaults={"duration_hours": c["duration_hours"], "validity_months": c["validity_months"], "active": True}
             )
 
+        issuing_authorities = {
+            "FL": "Florida Agency for Health Care Administration (AHCA)",
+            "IN": "Indiana Department of Health (IDOH)",
+            "GA": "Georgia Department of Community Health (DCH / HFRD)",
+        }
         self.stdout.write("Seeding marketing content & services...")
         for code, state in states_map.items():
             WebsiteContent.objects.get_or_create(
@@ -112,7 +125,7 @@ class Command(BaseCommand):
                 state=state,
                 license_number=f"{code}-HHA-2026-001",
                 defaults={
-                    "issuing_authority": f"{state.name} Department of Health",
+                    "issuing_authority": issuing_authorities.get(code, f"{state.name} Regulatory Agency"),
                     "status": "Active",
                 }
             )
@@ -132,14 +145,14 @@ class Command(BaseCommand):
             super_admin.set_password("AdminPassword123!")
             super_admin.save()
 
-        # Florida Administrator
+        # Florida Administrator (no /django-admin/ staff access)
         fl_admin, created = User.objects.get_or_create(
             email="fl.admin@caregiverplatform.com",
             defaults={
                 "role": roles_map["administrator"],
                 "state": states_map["FL"],
                 "status": "active",
-                "is_staff": True,
+                "is_staff": False,
             }
         )
         if created or not fl_admin.has_usable_password():

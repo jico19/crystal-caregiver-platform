@@ -12,7 +12,7 @@ export default function FormsPage() {
   const { state = 'florida' } = useParams();
   const { data, isLoading: loading, error: errorMsg } = useFetch(`/states/${state}/forms`, { defaultData: [] });
 
-  const forms = data?.forms || [];
+  const forms = Array.isArray(data) ? data : data?.forms || [];
   const stateName = state.charAt(0).toUpperCase() + state.slice(1);
 
   return (
@@ -54,42 +54,47 @@ export default function FormsPage() {
         />
       ) : (
         <div className="flex flex-col gap-4">
-          {forms.map((f) => (
-            <Card key={f.id} className="border-slate-200 shadow-xs">
-              <CardContent className="p-5 flex justify-between items-center flex-wrap gap-4">
-                <div className="max-w-2xl">
-                  <h2 className="text-sm font-semibold text-slate-900 m-0">
-                    {f.name}
-                  </h2>
-                  <p className="text-xs text-slate-600 leading-normal mt-1 mb-0">
-                    {f.description}
-                  </p>
-                </div>
+          {forms.map((f) => {
+            const downloadHref = f.file_path || f.file_url || '';
+            return (
+              <Card key={f.id} className="border-slate-200 shadow-xs">
+                <CardContent className="p-5 flex justify-between items-center flex-wrap gap-4">
+                  <div className="max-w-2xl">
+                    <h2 className="text-sm font-semibold text-slate-900 m-0">
+                      {f.title || f.name}
+                    </h2>
+                    <p className="text-xs text-slate-600 leading-normal mt-1 mb-0">
+                      {f.description}
+                    </p>
+                  </div>
 
-                <div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="border-slate-200 text-slate-700 text-xs hover:bg-slate-100"
-                    asChild
-                  >
-                    <a
-                      href={f.file_url || '#'}
-                      download
-                      onClick={(e) => {
-                        if (f.file_url === '#') {
-                          e.preventDefault();
-                          alert('This official packet is issued directly upon intake initiation.');
-                        }
-                      }}
-                    >
-                      Download Form ↓
-                    </a>
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                  <div>
+                    {downloadHref ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="border-slate-200 text-slate-700 text-xs hover:bg-slate-100"
+                        asChild
+                      >
+                        <a href={downloadHref} download>
+                          Download Form ↓
+                        </a>
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled
+                        className="border-slate-200 text-slate-400 text-xs"
+                      >
+                        Issued on Intake
+                      </Button>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
 

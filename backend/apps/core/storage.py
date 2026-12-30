@@ -9,17 +9,27 @@ logger = logging.getLogger(__name__)
 
 signer = TimestampSigner(salt="caregiver-document-token")
 
-def generate_document_token(doc_id: str) -> str:
-    """Generates a secure, time-stamped signature for document upload or download."""
-    return signer.sign(str(doc_id))
+def generate_document_token(doc_id: str, action: str = "download") -> str:
+    """Generates a secure, action-scoped, time-stamped signature for document upload or download."""
+    return signer.sign(f"{action}:{doc_id}")
 
-def verify_document_token(doc_id: str, token: str, max_age: int = 3600) -> bool:
-    """Verifies that a token was signed for the given doc_id and is within max_age."""
+def verify_document_token(
+    doc_id: str,
+    token: str,
+    action: str = "download",
+    max_age: int | None = None,
+) -> bool:
+    """Verifies that a token was signed for the given doc_id and action within max_age."""
     if not token or not doc_id:
         return False
+    effective_max_age = (
+        getattr(settings, "S3_PRESIGNED_EXPIRATION_SECONDS", 900)
+        if max_age is None
+        else max_age
+    )
     try:
-        unsigned_id = signer.unsign(token, max_age=max_age)
-        return unsigned_id == str(doc_id)
+        unsigned_value = signer.unsign(token, max_age=effective_max_age)
+        return unsigned_value == f"{action}:{doc_id}"
     except (BadSignature, SignatureExpired):
         return False
 
@@ -75,7 +85,7 @@ class StorageService:
 
         # Built-in Django media storage upload endpoint
         if doc_id:
-            token = generate_document_token(str(doc_id))
+            token = generate_document_token(str(doc_id), action="upload")
             return f"/api/v1/documents/{doc_id}/upload-file/?token={token}"
         return f"/api/v1/documents/upload-file/"
 
@@ -100,7 +110,7 @@ class StorageService:
 
         # Built-in Django media storage download endpoint
         if doc_id:
-            token = generate_document_token(str(doc_id))
+            token = generate_document_token(str(doc_id), action="download")
             return f"/api/v1/documents/{doc_id}/file/?token={token}"
         media_url = getattr(settings, "MEDIA_URL", "/media/").rstrip("/")
         return f"{media_url}/{storage_key.lstrip('/')}"

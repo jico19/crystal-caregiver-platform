@@ -12,7 +12,7 @@ export default function ServicesPage() {
   const { state } = useParams();
   const { data, isLoading: loading, error: errorText } = useFetch(`/states/${state}/services`, { defaultData: [] });
 
-  const services = data?.services || [];
+  const services = Array.isArray(data) ? data : data?.services || [];
   const error = errorText || null;
   const stateName = state ? state.charAt(0).toUpperCase() + state.slice(1) : '';
 
@@ -69,7 +69,7 @@ export default function ServicesPage() {
           {services.map((svc) => (
             <Card key={svc.id} className="border-slate-200 shadow-xs">
               <CardHeader className="p-5 pb-2">
-                <CardTitle className="text-sm font-semibold text-slate-900">{svc.name}</CardTitle>
+                <CardTitle className="text-sm font-semibold text-slate-900">{svc.title || svc.name}</CardTitle>
               </CardHeader>
               <CardContent className="p-5 pt-0">
                 <p className="text-xs text-slate-600 leading-normal m-0">

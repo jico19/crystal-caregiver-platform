@@ -1,11 +1,13 @@
 export default function PageHeader({
   title,
   subtitle,
+  description = null,
   badge,
   actions,
   breadcrumbs,
   className = '',
 }) {
+  const resolvedSubtitle = subtitle || description;
   return (
     <div className={`mb-6 pb-4 border-b border-slate-200/80 ${className}`.trim()}>
       {breadcrumbs && <div className="mb-2 text-xs font-medium text-slate-500">{breadcrumbs}</div>}
@@ -17,9 +19,9 @@ export default function PageHeader({
             </h1>
             {badge && <div className="shrink-0">{badge}</div>}
           </div>
-          {subtitle && (
+          {resolvedSubtitle && (
             <p className="text-xs sm:text-sm text-slate-500 mt-1 mb-0 leading-normal max-w-3xl">
-              {subtitle}
+              {resolvedSubtitle}
             </p>
           )}
         </div>

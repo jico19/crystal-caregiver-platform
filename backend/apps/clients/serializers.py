@@ -34,10 +34,14 @@ class ClientSerializer(serializers.ModelSerializer):
         read_only_fields = [
             "id",
             "email",
+            "state_id",
             "status",
             "service_start_date",
             "admitted_at",
             "admission_notes",
+            "rejection_reason",
+            "signed_name",
+            "signed_at",
             "legal_hold",
             "created_at",
             "updated_at",
@@ -75,14 +79,25 @@ class ClientIntakeSerializer(serializers.Serializer):
     last_name = serializers.CharField(max_length=100)
     date_of_birth = serializers.DateField()
     phone = serializers.CharField(
-        max_length=20, required=False, allow_blank=True
+        max_length=20, required=False, allow_blank=True, allow_null=True
     )
-    address = serializers.CharField(required=False, allow_blank=True)
+    address = serializers.CharField(
+        required=False, allow_blank=True, allow_null=True
+    )
     medicaid_number = serializers.CharField(
-        max_length=50, required=False, allow_blank=True
+        max_length=50, required=False, allow_blank=True, allow_null=True
     )
     signature_data = serializers.CharField()
     signed_name = serializers.CharField(max_length=200)
+
+    def validate_phone(self, value):
+        return value or ""
+
+    def validate_address(self, value):
+        return value or ""
+
+    def validate_medicaid_number(self, value):
+        return value or ""
 
 
 class ClientReferralSerializer(serializers.ModelSerializer):

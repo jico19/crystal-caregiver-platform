@@ -34,8 +34,14 @@ export default function SignaturePad({ value, onChange, disabled = false, height
   }, [value, height]);
 
   const point = (e) => {
-    const rect = canvasRef.current.getBoundingClientRect();
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    const canvas = canvasRef.current;
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = rect.width ? canvas.width / rect.width : 1;
+    const scaleY = rect.height ? canvas.height / rect.height : 1;
+    return {
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY,
+    };
   };
 
   const onPointerDown = (e) => {
@@ -43,7 +49,6 @@ export default function SignaturePad({ value, onChange, disabled = false, height
     e.preventDefault();
     canvasRef.current.setPointerCapture(e.pointerId);
     const ctx = canvasRef.current.getContext('2d');
-    ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
     ctx.beginPath();
     const { x, y } = point(e);
     ctx.moveTo(x, y);
@@ -69,7 +74,9 @@ export default function SignaturePad({ value, onChange, disabled = false, height
     if (!drawing.current || disabled) return;
     drawing.current = false;
     if (hasStroke.current) {
-      onChange(canvasRef.current.toDataURL('image/png'));
+      const dataUrl = canvasRef.current.toDataURL('image/png');
+      restoredKey.current = dataUrl;
+      onChange(dataUrl);
     }
   };
 

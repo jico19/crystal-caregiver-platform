@@ -12,6 +12,16 @@ export class ApiError extends Error {
   }
 }
 
+function formatFirstFieldError(errors) {
+  if (!errors || typeof errors !== 'object' || Array.isArray(errors)) return null;
+  const entries = Object.entries(errors);
+  if (entries.length === 0) return null;
+  const [field, messages] = entries[0];
+  const msg = Array.isArray(messages) ? messages[0] : String(messages);
+  if (!msg) return null;
+  return field === 'non_field_errors' ? msg : `${field}: ${msg}`;
+}
+
 function getErrorDetails(payload, fallback) {
   if (typeof payload === 'string') {
     return { detail: payload, message: payload };
@@ -25,12 +35,21 @@ function getErrorDetails(payload, fallback) {
     };
   }
 
-  const detail = payload?.detail || payload?.message || fallback;
+  const rawDetail = payload?.detail || payload?.message || fallback;
+  const detailStr = typeof rawDetail === 'string' ? rawDetail : fallback;
+  const fieldErrors =
+    payload?.errors ||
+    payload?.field_errors ||
+    (Array.isArray(payload?.detail) ? payload.detail : null);
+  const formattedField =
+    detailStr === 'Validation failed' ? formatFirstFieldError(fieldErrors) : null;
+  const message = formattedField || detailStr;
+
   return {
-    detail: typeof detail === 'string' ? detail : fallback,
-    message: typeof detail === 'string' ? detail : fallback,
-    code: payload?.code || null,
-    fieldErrors: Array.isArray(payload?.detail) ? payload.detail : payload?.field_errors || null,
+    detail: message,
+    message,
+    code: payload?.error_code || payload?.code || null,
+    fieldErrors,
   };
 }
 
@@ -122,6 +141,17 @@ function stateHeader() {
   return value ? { 'X-Agency-State': value } : {};
 }
 
+const NO_REFRESH_PATHS = [
+  '/auth/token/',
+  '/auth/token/refresh/',
+  '/auth/register/',
+  '/auth/logout/',
+];
+
+function canRefreshForPath(path) {
+  return !NO_REFRESH_PATHS.some((prefix) => path.startsWith(prefix));
+}
+
 async function request(method, path, body, token, signal, isRetry = false) {
   const headers = { 'Content-Type': 'application/json', ...stateHeader() };
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -140,7 +170,7 @@ async function request(method, path, body, token, signal, isRetry = false) {
     });
 
     if (!res.ok) {
-      if (res.status === 401 && !isRetry && !path.startsWith('/auth/')) {
+      if (res.status === 401 && !isRetry && canRefreshForPath(path)) {
         const newToken = await refreshAccessToken();
         if (newToken) {
           return request(method, path, body, newToken, signal, true);
@@ -184,7 +214,7 @@ async function upload(path, formData, token, signal, isRetry = false) {
     });
 
     if (!res.ok) {
-      if (res.status === 401 && !isRetry && !path.startsWith('/auth/')) {
+      if (res.status === 401 && !isRetry && canRefreshForPath(path)) {
         const newToken = await refreshAccessToken();
         if (newToken) {
           return upload(path, formData, newToken, signal, true);

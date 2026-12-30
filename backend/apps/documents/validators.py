@@ -1,7 +1,32 @@
 import os
+import re
 
 MAX_UPLOAD_SIZE_BYTES = 15 * 1024 * 1024  # 15 MB
 ALLOWED_FILE_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg"}
+
+
+def sanitize_upload_filename(filename: str) -> str:
+    """Validate and sanitize a user-supplied upload filename against path traversal."""
+    if not isinstance(filename, str):
+        raise ValueError("Filename must be a string.")
+    if any(ch in filename for ch in ("/", "\\", "\r", "\n", "\x00")) or ".." in filename:
+        raise ValueError("Invalid filename.")
+
+    cleaned = filename.strip()
+    if not cleaned or os.path.basename(cleaned) != cleaned:
+        raise ValueError("Invalid filename.")
+
+    ext = os.path.splitext(cleaned)[1].lower()
+    if ext not in ALLOWED_FILE_EXTENSIONS:
+        raise ValueError(
+            f"File extension '{ext}' is not permitted. "
+            "Only PDF and standard image files are allowed."
+        )
+
+    sanitized = re.sub(r"[^A-Za-z0-9._-]", "_", cleaned)
+    if not sanitized or sanitized in (".", "..") or sanitized.startswith("."):
+        raise ValueError("Invalid filename.")
+    return sanitized
 
 
 def validate_uploaded_bytes(file_bytes: bytes, filename: str):

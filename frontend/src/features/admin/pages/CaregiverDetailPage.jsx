@@ -111,7 +111,11 @@ export default function CaregiverDetailPage() {
     try {
       await api.post(
         `/admin/caregivers/${id}/review`,
-        { status: pendingStatus, notes: reason.trim() || null },
+        {
+          status: pendingStatus,
+          notes: pendingStatus === 'rejected' ? '' : reason.trim(),
+          rejection_reason: pendingStatus === 'rejected' ? reason.trim() : '',
+        },
         token
       );
       setSuccessMsg(`Application moved to "${STATUS_META[pendingStatus]?.label || pendingStatus.replace('_', ' ')}".`);
@@ -387,21 +391,26 @@ export default function CaregiverDetailPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {enrollments.map((enr) => (
-                  <TableRow key={enr.id} className="border-slate-100 hover:bg-slate-50">
-                    <TableCell className="font-semibold text-slate-900 text-xs">
-                      {enr.training_courses?.name || 'Course'}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="secondary" className="text-xs">
-                        {enr.progress ?? 0}%
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-slate-600 text-xs">
-                      {enr.enrolled_at ? new Date(enr.enrolled_at).toLocaleDateString() : '—'}
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {enrollments.map((enr) => {
+                  const progressPct =
+                    enr.progress ??
+                    (enr.status === 'completed' ? 100 : enr.status === 'in_progress' ? 50 : 0);
+                  return (
+                    <TableRow key={enr.id} className="border-slate-100 hover:bg-slate-50">
+                      <TableCell className="font-semibold text-slate-900 text-xs">
+                        {enr.course_name || enr.training_courses?.name || 'Course'}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="secondary" className="text-xs">
+                          {progressPct}%
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-slate-600 text-xs">
+                        {enr.enrolled_at ? new Date(enr.enrolled_at).toLocaleDateString() : '—'}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           )}

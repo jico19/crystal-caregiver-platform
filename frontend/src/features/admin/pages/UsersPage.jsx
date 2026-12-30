@@ -206,7 +206,11 @@ export default function UsersPage() {
               <TableBody>
                 {displayUsers.map((u) => {
                   const roleName = u.roles?.name || u.role || 'user';
-                  const stateName = u.states?.name || (u.state_id ? `State #${u.state_id}` : 'All States');
+                  const stateName =
+                    u.state_name ||
+                    u.states?.name ||
+                    u.state_code ||
+                    (u.state_id ? `State #${u.state_id}` : roleName === 'super_admin' ? 'All States' : 'Unassigned');
                   const isSelf = u.id === user?.sub || u.id === user?.id;
 
                   return (

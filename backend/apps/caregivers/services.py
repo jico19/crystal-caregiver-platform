@@ -6,6 +6,7 @@ from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 
 from apps.compliance.audit import record_audit_log
+from apps.compliance.notifications import create_notification
 from apps.core.models import Role, State
 
 from .models import Caregiver, CaregiverApplication
@@ -165,4 +166,15 @@ def review_caregiver_application(
         raise RuntimeError(
             "Unable to record required caregiver review audit log."
         )
+    status_label = application.status.replace("_", " ").title()
+    body = f"Your caregiver application status is now {status_label}."
+    if application.status == "rejected" and application.rejection_reason:
+        body += f" Reason: {application.rejection_reason}"
+    create_notification(
+        application.caregiver.id,
+        type="application_reviewed",
+        title=f"Application Update: {status_label}",
+        body=body,
+        reference_id=application.id,
+    )
     return application

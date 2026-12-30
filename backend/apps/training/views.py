@@ -41,7 +41,7 @@ class CourseEnrollView(APIView):
             course=course,
             defaults={
                 "status": "in_progress",
-                "due_at": date.today() + timedelta(days=course.validity_months * 30),
+                "due_at": date.today() + timedelta(days=30),
             }
         )
         return Response(
@@ -66,9 +66,30 @@ class CourseCompleteView(APIView):
         if enrollment.status == "completed":
             return Response(TrainingEnrollmentSerializer(enrollment).data, status=status.HTTP_200_OK)
 
+        quiz_passed = request.data.get("quiz_passed")
+        attested = request.data.get("attested")
+        if quiz_passed is False or attested is False:
+            return Response(
+                {
+                    "detail": (
+                        "You must pass the knowledge check and confirm "
+                        "attestation before completing this module."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         enrollment.status = "completed"
         enrollment.completed_at = timezone.now()
         enrollment.save()
+
+        audit_values = {
+            "course_name": course.name,
+            "completed_at": str(enrollment.completed_at),
+        }
+        quiz_score = request.data.get("quiz_score")
+        if quiz_score is not None:
+            audit_values["quiz_score"] = quiz_score
 
         record_audit_log(
             action="COMPLETE_TRAINING_COURSE",
@@ -76,10 +97,7 @@ class CourseCompleteView(APIView):
             record_id=enrollment.id,
             request=request,
             entity_state=caregiver.state,
-            new_values={
-                "course_name": course.name,
-                "completed_at": str(enrollment.completed_at),
-            },
+            new_values=audit_values,
         )
         return Response(TrainingEnrollmentSerializer(enrollment).data, status=status.HTTP_200_OK)
 

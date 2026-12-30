@@ -1,6 +1,7 @@
 from datetime import date
 import mimetypes
 import os
+import re
 
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
@@ -13,6 +14,7 @@ from rest_framework.views import APIView
 from apps.caregivers.models import Caregiver
 from apps.clients.models import Client
 from apps.compliance.audit import record_audit_log
+from apps.compliance.notifications import create_notification
 from apps.core.middleware import get_client_ip
 from apps.core.mixins import ScopedStateQuerySetMixin
 from apps.core.permissions import IsStateScopedAdmin, IsClient
@@ -43,6 +45,9 @@ class DocumentTypesListView(APIView):
 
     def get(self, request):
         types = DocumentType.objects.all()
+        role = request.query_params.get("role")
+        if role in ("caregiver", "client"):
+            types = types.filter(for_role__in=[role, "both"])
         return Response(DocumentTypeSerializer(types, many=True).data)
 
 
@@ -208,7 +213,7 @@ class DocumentFileUploadView(APIView):
         token = request.query_params.get("token")
 
         is_authorized = False
-        if token and verify_document_token(str(doc.id), token):
+        if token and verify_document_token(str(doc.id), token, action="upload"):
             is_authorized = True
         elif request.user and request.user.is_authenticated:
             role_name = getattr(request.user.role, "name", None)
@@ -226,6 +231,18 @@ class DocumentFileUploadView(APIView):
             return Response(
                 {"detail": "Invalid or expired upload authorization."},
                 status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if doc.legal_hold:
+            return Response(
+                {"detail": "Document is under legal hold and cannot be modified."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        if doc.status == "approved":
+            return Response(
+                {"detail": "Approved documents cannot be overwritten. Create a new upload instead."},
+                status=status.HTTP_409_CONFLICT,
             )
 
         file_content = None
@@ -289,7 +306,7 @@ class DocumentDirectFileView(APIView):
         token = request.query_params.get("token")
 
         is_authorized = False
-        if token and verify_document_token(str(doc.id), token):
+        if token and verify_document_token(str(doc.id), token, action="download"):
             is_authorized = True
         elif request.user and request.user.is_authenticated:
             role_name = getattr(request.user.role, "name", None)
@@ -329,7 +346,8 @@ class DocumentDirectFileView(APIView):
         )
 
         handle = storage_service.open_file(doc.storage_path, "rb")
-        filename = os.path.basename(doc.storage_path)
+        raw_filename = os.path.basename(doc.storage_path)
+        filename = re.sub(r'[\r\n";\\]+', "_", raw_filename)
         content_type, _ = mimetypes.guess_type(filename)
         content_type = content_type or "application/octet-stream"
 
@@ -392,6 +410,13 @@ class AdminDocumentListView(ScopedStateQuerySetMixin, generics.ListAPIView):
         "owner", "document_type", "state"
     )
 
+    def get_queryset(self):
+        qs = super().get_queryset()
+        status_param = self.request.query_params.get("status")
+        if status_param and status_param != "all":
+            qs = qs.filter(status=status_param)
+        return qs.order_by("-created_at")
+
 
 class AdminDocumentReviewView(APIView):
     """POST /api/v1/admin/documents/{document_id}/review"""
@@ -434,6 +459,16 @@ class AdminDocumentReviewView(APIView):
                 "rejection_reason": doc.rejection_reason,
             },
         )
+        body = f"Your {doc.document_type.name} was marked as {doc.status}."
+        if doc.status == "rejected" and doc.rejection_reason:
+            body += f" Reason: {doc.rejection_reason}"
+        create_notification(
+            doc.owner,
+            type="document_reviewed",
+            title=f"Document {doc.status.title()}: {doc.document_type.name}",
+            body=body,
+            reference_id=doc.id,
+        )
 
         return Response(
             DocumentSerializer(doc).data, status=status.HTTP_200_OK
@@ -455,10 +490,20 @@ class AdminDocumentRequirementsView(APIView):
         return Response(DocumentRequirementSerializer(qs, many=True).data)
 
     def put(self, request):
-        # Update or bulk toggle requirement
+        # Update requirement toggle (accept both id and requirement_id keys)
         data = request.data
-        req_id = data.get("id")
-        required = data.get("required", True)
+        req_id = data.get("id") or data.get("requirement_id")
+        if not req_id:
+            return Response(
+                {"detail": "requirement_id (or id) is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        raw_required = data.get("required", True)
+        required = (
+            raw_required
+            if isinstance(raw_required, bool)
+            else str(raw_required).lower() in ("true", "1")
+        )
         req = get_object_or_404(DocumentRequirement, id=req_id)
 
         if (

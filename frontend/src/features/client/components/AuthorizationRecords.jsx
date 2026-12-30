@@ -98,8 +98,13 @@ export default function AuthorizationRecords({
       key: 'dates',
       label: 'Effective Period',
       render: (_, row) => {
-        const isExpiringSoon =
-          row.days_until_expiration !== null && row.days_until_expiration <= 30;
+        const computedDays =
+          row.days_until_expiration !== undefined && row.days_until_expiration !== null
+            ? row.days_until_expiration
+            : row.end_date
+              ? Math.ceil((new Date(`${row.end_date}T00:00:00`) - new Date().setHours(0, 0, 0, 0)) / 86400000)
+              : null;
+        const isExpiringSoon = computedDays !== null && computedDays >= 0 && computedDays <= 30;
         return (
           <div className="text-slate-600 text-xs">
             <div className="flex items-center gap-1">
@@ -108,13 +113,11 @@ export default function AuthorizationRecords({
                 {row.start_date} to {row.end_date}
               </span>
             </div>
-            {isExpiringSoon &&
-              row.days_until_expiration !== null &&
-              row.status === 'active' && (
-                <span className="block text-[11px] font-semibold text-amber-600 mt-0.5">
-                  Renews in {row.days_until_expiration} days
-                </span>
-              )}
+            {isExpiringSoon && row.status === 'active' && (
+              <span className="block text-[11px] font-semibold text-amber-600 mt-0.5">
+                Renews in {computedDays} days
+              </span>
+            )}
           </div>
         );
       },

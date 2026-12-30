@@ -68,10 +68,10 @@ export default function ContactPage() {
     const payload = {
       first_name: firstName.trim(),
       last_name: lastName.trim(),
-      phone: validPhone,
-      email: validEmail,
+      phone: validPhone || '',
+      email: validEmail || '',
       referral_source: referralSource,
-      notes: notes.trim() || null,
+      notes: notes.trim(),
     };
 
     try {

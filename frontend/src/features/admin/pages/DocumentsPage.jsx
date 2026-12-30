@@ -70,7 +70,7 @@ export default function DocumentsPage() {
       );
       queryClient.invalidateQueries({ queryKey: ['paginated', '/admin/documents'] });
       queryClient.invalidateQueries({ queryKey: ['/admin/dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['/caregivers/me/documents'] });
+      queryClient.invalidateQueries({ queryKey: ['/documents/me'] });
       queryClient.invalidateQueries({ queryKey: ['/caregivers/me/credential-status'] });
     } catch (err) {
       setErrorMsg(err.detail || 'Failed to update document status.');
@@ -160,18 +160,20 @@ export default function DocumentsPage() {
                   return (
                     <TableRow key={doc.id} className="border-slate-100 hover:bg-slate-50">
                       <TableCell className="font-semibold text-slate-900 text-xs">
-                        {doc.document_types?.name || 'Document'}
+                        {doc.document_type_name || doc.document_types?.name || 'Document'}
                       </TableCell>
                       <TableCell className="text-slate-600 text-xs">
-                        {doc.users?.email || doc.owner_id?.slice(0, 8)}
+                        {doc.owner_email || doc.users?.email || doc.owner_id?.slice(0, 8)}
                       </TableCell>
                       <TableCell>
                         <Badge variant="outline" className="font-medium text-xs text-slate-600">
-                          {doc.states?.code || 'FL'}
+                          {doc.state_code || doc.states?.code || '—'}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-slate-600 text-xs">
-                        {new Date(doc.uploaded_at).toLocaleDateString()}
+                        {doc.uploaded_at || doc.created_at
+                          ? new Date(doc.uploaded_at || doc.created_at).toLocaleDateString()
+                          : '—'}
                       </TableCell>
                       <TableCell className="text-slate-600 text-xs">
                         {doc.expiration_date || 'None'}

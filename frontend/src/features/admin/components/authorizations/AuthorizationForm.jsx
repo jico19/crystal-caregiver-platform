@@ -115,11 +115,6 @@ export default function AuthorizationForm({
               <label htmlFor="auth-num" className="text-xs font-medium text-slate-700">
                 Authorization # <span className="text-rose-600">*</span>
               </label>
-              {!editingAuth && (
-                <Badge variant="outline" className="text-[10px] py-0 px-1.5 text-emerald-700 border-emerald-200 bg-emerald-50">
-                  Auto-generated
-                </Badge>
-              )}
             </div>
             <div className="flex items-center gap-2">
               <Input
@@ -128,25 +123,12 @@ export default function AuthorizationForm({
                 required
                 value={authNumber}
                 onChange={(e) => setAuthNumber(e.target.value)}
-                placeholder="E.g., AUTH-FL-2026-1049"
+                placeholder="E.g., PA-2026-0048192"
                 className="flex-1 font-mono text-xs h-9"
               />
-              {!editingAuth && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={onRegenerateAuthNumber}
-                  title="Generate new authorization code"
-                  className="h-9 text-xs border-slate-200 text-slate-700 hover:bg-slate-50 gap-1 font-normal"
-                >
-                  <RefreshCw size={13} />
-                  Re-roll
-                </Button>
-              )}
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              Official state prior authorization (PA) approval tracking number.
+              Enter the payer-issued Medicaid / MCO Prior Authorization (PA) number from the official approval letter.
             </p>
           </div>
 

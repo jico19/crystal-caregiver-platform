@@ -61,13 +61,13 @@ export function useCarePlanManagement(id, token, setErrorMsg, setSuccessMsg) {
         {
           status: cpStatus,
           effective_date: cpEffectiveDate || null,
-          primary_nurse: cpPrimaryNurse.trim() || null,
-          emergency_protocol: cpEmergencyProtocol.trim() || null,
+          primary_nurse: cpPrimaryNurse.trim() || 'Unassigned',
+          emergency_protocol: cpEmergencyProtocol.trim() || 'Call 911',
           activities: cleanedActivities,
         },
         token
       );
-      setCarePlan(res?.care_plan || null);
+      setCarePlan(res?.care_plan || (res?.id ? res : null));
       setSuccessMsg('Care plan saved successfully.');
       if (onSaved) await onSaved();
     } catch (err) {

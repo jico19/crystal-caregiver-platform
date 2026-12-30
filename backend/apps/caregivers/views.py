@@ -1,5 +1,6 @@
 from datetime import date
 
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status, permissions
@@ -21,6 +22,7 @@ from .serializers import (
     CaregiverApplicationSerializer,
     CaregiverApplyPublicSerializer,
 )
+from .services import compute_content_hash
 
 
 class ApplyPublicView(APIView):
@@ -98,6 +100,16 @@ class CaregiverApplicationResubmitView(APIView):
             .order_by("-submitted_at")
             .first()
         )
+        if app and app.status in ("approved", "onboarding"):
+            return Response(
+                {
+                    "detail": (
+                        "Approved or onboarding applications "
+                        "cannot be resubmitted."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         signature_data = request.data.get("signature_data")
         signed_name = request.data.get(
@@ -110,23 +122,53 @@ class CaregiverApplicationResubmitView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        profile_fields = (
+            "first_name",
+            "last_name",
+            "phone",
+            "address",
+            "date_of_birth",
+            "ssn_last4",
+        )
+        updated_fields = []
+        for field in profile_fields:
+            val = request.data.get(field)
+            if val is not None and val != "":
+                setattr(caregiver, field, val)
+                updated_fields.append(field)
+        if updated_fields:
+            caregiver.save(update_fields=updated_fields)
+
+        now = timezone.now()
         version = (app.version + 1) if app else 1
+        payload_to_hash = {
+            "email": request.user.email,
+            "first_name": caregiver.first_name,
+            "last_name": caregiver.last_name,
+            "state_id": caregiver.state_id,
+            "date_of_birth": str(caregiver.date_of_birth or ""),
+            "ssn_last4": caregiver.ssn_last4 or "",
+        }
+        content_hash = compute_content_hash(
+            payload_to_hash, signed_name, now.isoformat()
+        )
         new_app = CaregiverApplication.objects.create(
             caregiver=caregiver,
             state=caregiver.state,
             status="submitted",
-            submitted_at=timezone.now(),
+            submitted_at=now,
             signature_data=signature_data,
             signed_name=signed_name,
-            signed_at=timezone.now(),
+            signed_at=now,
             version=version,
-            content_hash=f"resubmitted_v{version}_{caregiver.id}",
+            content_hash=content_hash,
         )
         return Response(
             {
                 "application_id": str(new_app.id),
                 "status": new_app.status,
                 "version": new_app.version,
+                "application": CaregiverApplicationSerializer(new_app).data,
             },
             status=status.HTTP_201_CREATED,
         )
@@ -169,13 +211,17 @@ class CaregiverAssignedClientsView(APIView):
         caregiver = get_object_or_404(Caregiver, id=request.user)
 
         assignments = CaregiverClientAssignment.objects.filter(
-            caregiver=caregiver, ended_at__isnull=True
-        ).select_related("client")
+            caregiver=caregiver,
+            ended_at__isnull=True,
+            client__deleted_at__isnull=True,
+        ).select_related("client", "client__state")
 
-        clients = [a.client for a in assignments]
-        return Response(
-            CaregiverAssignedClientSerializer(clients, many=True).data
-        )
+        payload = []
+        for assignment in assignments:
+            item = CaregiverAssignedClientSerializer(assignment.client).data
+            item["assignment_role"] = assignment.role
+            payload.append(item)
+        return Response(payload)
 
 
 class CaregiverClientCarePlanView(APIView):
@@ -240,4 +286,23 @@ class CaregiverClientScheduleView(APIView):
         schedules = CareSchedule.objects.filter(
             client_id=client_id, deleted_at__isnull=True
         )
+        if getattr(request.user.role, "name", None) != "super_admin":
+            schedules = schedules.filter(
+                Q(caregiver=caregiver) | Q(caregiver__isnull=True)
+            )
+        return Response(CareScheduleSerializer(schedules, many=True).data)
+
+
+class CaregiverMyScheduleView(APIView):
+    """GET /api/v1/caregivers/me/schedule - Own confirmed weekly shifts."""
+
+    permission_classes = [IsCaregiver]
+
+    def get(self, request):
+        caregiver = get_object_or_404(
+            Caregiver, id=request.user, deleted_at__isnull=True
+        )
+        schedules = CareSchedule.objects.filter(
+            caregiver=caregiver, deleted_at__isnull=True
+        ).select_related("state", "caregiver")
         return Response(CareScheduleSerializer(schedules, many=True).data)

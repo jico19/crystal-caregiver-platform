@@ -2,7 +2,7 @@ import React from 'react';
 
 /**
  * Reusable Loading State Component
- * Provides clean spinners and skeleton placeholders for Supabase queries
+ * Provides clean spinners and skeleton placeholders for API queries
  */
 export default function LoadingState({
   title = 'Loading data...',

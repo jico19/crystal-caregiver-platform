@@ -212,8 +212,8 @@ export function useClientDetailData(id, token) {
         {
           status: targetStatus,
           service_start_date: serviceStartDate || null,
-          notes: admissionNotes.trim() || null,
-          rejection_reason: targetStatus === 'rejected' ? (rejectionReason.trim() || admissionNotes.trim()) : null,
+          admission_notes: admissionNotes.trim(),
+          rejection_reason: targetStatus === 'rejected' ? (rejectionReason.trim() || admissionNotes.trim()) : '',
         },
         token
       );
@@ -228,7 +228,7 @@ export function useClientDetailData(id, token) {
 
   const handleAddSchedule = async (e) => {
     e.preventDefault();
-    const serviceName = schedService === 'other' ? schedCustomService.trim() : schedService;
+    const serviceName = (schedService === 'custom' || schedService === 'other') ? schedCustomService.trim() : schedService;
     if (!serviceName) {
       setErrorMsg('Please specify a service type.');
       return;

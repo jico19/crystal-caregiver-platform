@@ -66,7 +66,7 @@ class DocumentsTests(BasePlatformTestCase):
             document_type=cls.doc_type,
             state=cls.fl,
             storage_path="documents/FL/cg/cpr.pdf",
-            status="approved",
+            status="pending_review",
             expiration_date=date.today() + timedelta(days=20),
         )
 
@@ -187,6 +187,7 @@ class DocumentsTests(BasePlatformTestCase):
             verify_document_token(
                 str(doc_id),
                 response.json()["upload_url"].removeprefix(upload_prefix),
+                action="upload",
             )
         )
         doc = Document.objects.get(pk=doc_id)
@@ -468,23 +469,75 @@ class DocumentsTests(BasePlatformTestCase):
                     )
         self.client.force_authenticate(user=None)
         with patch("django.core.signing.time.time", return_value=1800000000):
-            token = generate_document_token(str(self.cg_doc.pk))
+            token = generate_document_token(str(self.cg_doc.pk), action="upload")
+            download_token = generate_document_token(
+                str(self.cg_doc.pk), action="download"
+            )
         upload_url = (
             f"/api/v1/documents/{self.cg_doc.pk}/upload-file/?token={token}"
         )
-        # The one-hour token limit is separate from advertised URL
-        # expiration.
-        with patch("django.core.signing.time.time", return_value=1800003601):
+        # Token expiration matches S3_PRESIGNED_EXPIRATION_SECONDS (900s).
+        with patch("django.core.signing.time.time", return_value=1800000901):
             self.assertEqual(self._upload(url=upload_url).status_code, 403)
-        with patch("django.core.signing.time.time", return_value=1800003600):
+        with patch("django.core.signing.time.time", return_value=1800000900):
             self.assertEqual(self._upload(url=upload_url).status_code, 200)
-        other_token = generate_document_token(str(other_owner.pk))
+        # Download token cannot authorize uploads and upload token cannot download.
+        self.assertEqual(
+            self._upload(
+                url=upload_url.replace(token, download_token)
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.client.get(
+                f"/api/v1/documents/{self.cg_doc.pk}/file/?token={token}"
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        other_token = generate_document_token(str(other_owner.pk), action="upload")
         self.assertEqual(
             self._upload(
                 url=upload_url.replace(token, other_token)
             ).status_code,
             status.HTTP_403_FORBIDDEN,
         )
+
+    def test_upload_intent_rejects_path_traversal_filename(self):
+        self.client.force_authenticate(user=self.cg_user)
+        for bad_name in ("../../evil.pdf", "dir/file.pdf", "dir\\file.pdf", "bad.exe"):
+            with self.subTest(filename=bad_name):
+                response = self.client.post(
+                    "/api/v1/documents/upload-intent",
+                    {
+                        "document_type_id": self.doc_type.pk,
+                        "filename": bad_name,
+                    },
+                )
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_protected_documents_cannot_be_overwritten(self):
+        self.client.force_authenticate(user=self.cg_user)
+        approved_doc = Document.objects.create(
+            owner=self.cg_user,
+            document_type=self.doc_type,
+            state=self.fl,
+            storage_path="documents/FL/cg/approved.pdf",
+            status="approved",
+        )
+        held_doc = Document.objects.create(
+            owner=self.cg_user,
+            document_type=self.doc_type,
+            state=self.fl,
+            storage_path="documents/FL/cg/held.pdf",
+            status="pending_review",
+            legal_hold=True,
+        )
+        for doc in (approved_doc, held_doc):
+            with self.subTest(doc_id=doc.pk, status=doc.status, legal_hold=doc.legal_hold):
+                response = self._upload(
+                    url=f"/api/v1/documents/{doc.pk}/upload-file/"
+                )
+                self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
 
     def test_storage_failure_has_no_status_change_or_success_audit(self):
         self.client.force_authenticate(user=self.cg_user)
@@ -657,12 +710,13 @@ class ComplianceCalculationTests(ComplianceEndpointTestCase):
         client = self._calculate(policy=CLIENT_DOCUMENT_POLICY)
         admin = self._calculate(policy=ADMIN_CAREGIVER_POLICY)
         self.assertTrue(caregiver.compliant)
-        self.assertFalse(client.compliant)
+        self.assertTrue(client.compliant)
         self.assertTrue(admin.compliant)
         self.assertEqual(caregiver.expiring_soon, client.expiring_soon)
+        self.assertEqual(caregiver.expiring_soon, admin.expiring_soon)
         self.assertEqual(caregiver.missing_types, ())
-        self.assertEqual(client.missing_types, client.required_types)
-        self.assertEqual(admin.approved, admin.required_types)
+        self.assertEqual(client.missing_types, ())
+        self.assertEqual(admin.missing_types, ())
 
     def test_repeated_calculation_is_read_only_and_uses_two_queries(self):
         self._document(owner=self.caregiver_user)

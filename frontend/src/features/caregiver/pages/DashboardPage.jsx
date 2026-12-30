@@ -23,9 +23,11 @@ export default function DashboardPage() {
   const { data: credStatusRaw, isLoading: credLoading } = useFetch('/caregivers/me/credential-status', { enabled: !!token });
   const { data: annRes, isLoading: annLoading } = useFetch('/announcements', { enabled: !!token });
   const { data: trainingRes, isLoading: trainingLoading } = useFetch('/training/my-enrollments', { enabled: !!token });
+  const { data: scheduleRes } = useFetch('/caregivers/me/schedule', { enabled: !!token, defaultData: [] });
+  const mySchedules = Array.isArray(scheduleRes) ? scheduleRes : [];
 
-  const profile = profileRes?.profile || null;
-  const application = appRes?.application || null;
+  const profile = profileRes?.profile || (profileRes?.id ? profileRes : null);
+  const application = appRes?.application || (appRes?.id ? appRes : null);
   const documents = docRes?.documents || [];
   const announcements = annRes?.announcements || (Array.isArray(annRes) ? annRes : []);
   const enrollmentList = trainingRes?.enrollments || trainingRes?.results || (Array.isArray(trainingRes) ? trainingRes : []);
@@ -192,7 +194,7 @@ export default function DashboardPage() {
           Care Delivery & Training Analytics
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <CaregiverHoursChart />
+          <CaregiverHoursChart schedules={mySchedules} />
           <CaregiverTrainingProgressChart courses={courses} documents={docChartItems} />
         </div>
       </div>

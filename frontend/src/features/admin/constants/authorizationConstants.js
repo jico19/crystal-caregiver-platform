@@ -146,7 +146,7 @@ export function calculateAuthMetrics(authorizations) {
       expired++;
     } else if (info.statusKey === 'expiring_soon') {
       expiringSoon++;
-    } else {
+    } else if (info.statusKey === 'active') {
       active++;
     }
   }
@@ -160,15 +160,15 @@ export function filterAndSortAuthorizations(authorizations, searchTerm, filterSt
       if (searchTerm.trim()) {
         const q = searchTerm.toLowerCase();
         const authMatch = a.authorization_number?.toLowerCase().includes(q);
-        const clientName = `${a.clients?.first_name || ''} ${a.clients?.last_name || ''}`.toLowerCase();
+        const clientName = (a.client_name || `${a.clients?.first_name || ''} ${a.clients?.last_name || ''}`).toLowerCase();
         const clientMatch = clientName.includes(q);
-        const medMatch = a.clients?.medicaid_number?.toLowerCase().includes(q);
+        const medMatch = (a.client_medicaid_number || a.clients?.medicaid_number)?.toLowerCase().includes(q);
         const notesMatch = a.notes?.toLowerCase().includes(q);
         if (!authMatch && !clientMatch && !medMatch && !notesMatch) return false;
       }
 
       if (filterState !== 'all') {
-        const code = (a.states?.code || '').toLowerCase();
+        const code = (a.state_code || a.states?.code || '').toLowerCase();
         if (code !== filterState.toLowerCase()) return false;
       }
 
@@ -184,8 +184,8 @@ export function filterAndSortAuthorizations(authorizations, searchTerm, filterSt
       if (sortBy === 'end_date_desc') return new Date(b.end_date) - new Date(a.end_date);
       if (sortBy === 'created_desc') return new Date(b.created_at || b.start_date) - new Date(a.created_at || a.start_date);
       if (sortBy === 'client_name') {
-        const nameA = `${a.clients?.last_name || ''} ${a.clients?.first_name || ''}`;
-        const nameB = `${b.clients?.last_name || ''} ${b.clients?.first_name || ''}`;
+        const nameA = a.client_name || `${a.clients?.last_name || ''} ${a.clients?.first_name || ''}`;
+        const nameB = b.client_name || `${b.clients?.last_name || ''} ${b.clients?.first_name || ''}`;
         return nameA.localeCompare(nameB);
       }
       return 0;
